@@ -13,6 +13,7 @@ import { EventModal } from './components/EventModal';
 import { useCloudSave } from './components/FirebaseProvider';
 import { HuntModal } from './components/HuntModal';
 import { IsometricCanvas } from './components/IsometricCanvas';
+import { LoginScreen } from './components/LoginScreen';
 import { SurvivalPanel } from './components/SurvivalPanel';
 import { TechTreeModal } from './components/TechTreeModal';
 import { TileInspector } from './components/TileInspector';
@@ -27,27 +28,22 @@ import {
   calculateTurnProjection,
   canResearchTech,
   claimArchaeologySite,
-  clearSavedGame,
   createNewGame,
   demolishBuilding,
   executeBarterDeal,
   executeHunt,
   exploreTile,
-  exportSaveJson,
   fulfillUrgentCaravan,
   gatherFromTile,
   getAvailableDoctrineEras,
   getNeighbors,
   healInjuredWithHerbal,
   launchExpedition,
-  loadGameFromStorage,
-  parseImportedSaveJson,
   placeBuilding,
   repairBuilding,
   researchTech,
   resolveHistoricalEvent,
   resolveTurn,
-  saveGameToStorage,
   sendDiplomacyGift,
   upgradeBuilding,
 } from './game/engine';
@@ -85,7 +81,6 @@ export default function App() {
     markSlotSynced,
   } = useCloudSave();
 
-  const [savedGame, setSavedGame] = useState<GameState | null>(() => loadGameFromStorage());
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [activePanel, setActivePanel] = useState<ActivePanel>('NONE');
   const [selectedTile, setSelectedTile] = useState<{ x: number; y: number } | null>(null);
@@ -237,6 +232,16 @@ export default function App() {
   const activeSlotLabel =
     activeSlotId === 'slot-1' ? 'Slot 1' : activeSlotId === 'slot-2' ? 'Slot 2' : 'Slot 3';
 
+  // Ensure active gameplay session resets immediately when a user signs out
+  useEffect(() => {
+    if (authReady && !user && gameState) {
+      setGameState(null);
+      setActivePanel('NONE');
+      setSelectedTile(null);
+      setPlacingBuilding(null);
+    }
+  }, [authReady, gameState, user]);
+
   // Quota-safe debounced auto-save to Firestore whenever gameplay state meaningfully changes
   useEffect(() => {
     if (!authReady || !user || !gameState) return;
@@ -257,8 +262,6 @@ export default function App() {
     const fresh = createNewGame(difficulty, identity, enableTutorial, timeMode);
     setActiveSlotId(slotId);
     setGameState(fresh);
-    setSavedGame(fresh);
-    saveGameToStorage(fresh);
     if (user) {
       void saveToCloudSlot(slotId, fresh, { force: true });
     }
@@ -276,27 +279,10 @@ export default function App() {
     setHealMessage(null);
   };
 
-  const handleContinue = () => {
-    if (!savedGame) return;
-    soundFX.click();
-    setGameState(savedGame);
-    dayProgressRef.current = 0.08;
-    setDayProgress(0.08);
-    setTimeSpeed(1);
-    setOverlayMode('NONE');
-    setWorkerTask(null);
-    setVoyageBanner(null);
-    setActivePanel('NONE');
-    setSelectedTile(null);
-    setPlacingBuilding(null);
-  };
-
   const handleLoadCloudSave = (record: CloudSaveRecord) => {
     soundFX.eraAdvance();
     setActiveSlotId(record.slotId);
     markSlotSynced(record.slotId, record.state);
-    saveGameToStorage(record.state);
-    setSavedGame(record.state);
     setGameState(record.state);
     dayProgressRef.current = 0.08;
     setDayProgress(0.08);
@@ -309,75 +295,11 @@ export default function App() {
     setPlacingBuilding(null);
   };
 
-  const handleUploadLocalToCloud = async (
-    slotId: CloudSaveSlotId
-  ): Promise<{ ok: boolean; message: string }> => {
-    if (!savedGame) {
-      return { ok: false, message: 'Tidak ada data save lokal untuk diunggah.' };
-    }
-    if (!user) {
-      return { ok: false, message: 'Masuk dengan akun Google terlebih dahulu.' };
-    }
-    setActiveSlotId(slotId);
-    const res = await saveToCloudSlot(slotId, savedGame, { force: true });
-    if (!res.ok) {
-      soundFX.error();
-      return { ok: false, message: res.error ?? 'Gagal mengunggah save lokal ke Cloud.' };
-    }
-    soundFX.techUnlock();
-    const label = slotId === 'slot-1' ? 'Slot 1' : slotId === 'slot-2' ? 'Slot 2' : 'Slot 3';
-    return {
-      ok: true,
-      message: `Save "${savedGame.identity.tribeName}" berhasil disimpan permanen ke Cloud (${label}).`,
-    };
-  };
-
-  const handleExportSave = () => {
-    if (!savedGame) return;
-    soundFX.click();
-    const json = exportSaveJson(savedGame);
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const slug = (savedGame.identity?.tribeName || 'kronik')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `nusantara-purba-${slug || 'save'}-musim-${savedGame.turn}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  const handleImportSave = (jsonText: string): { ok: boolean; message: string } => {
-    const parsed = parseImportedSaveJson(jsonText);
-    if (!parsed.state) {
-      soundFX.error();
-      return { ok: false, message: parsed.error ?? 'File save tidak valid.' };
-    }
-    soundFX.techUnlock();
-    saveGameToStorage(parsed.state);
-    setSavedGame(parsed.state);
-    return {
-      ok: true,
-      message: `Save "${parsed.state.identity.tribeName}" (Musim ${parsed.state.turn}) berhasil diimpor. Klik Lanjutkan untuk bermain.`,
-    };
-  };
-
-  const handleDeleteSave = () => {
-    soundFX.click();
-    clearSavedGame();
-    setSavedGame(null);
-  };
-
   const handleChangeTimeMode = (mode: TimeMode) => {
     if (!gameState || gameState.timeMode === mode) return;
     soundFX.click();
     const next: GameState = { ...gameState, timeMode: mode };
     setGameState(next);
-    saveGameToStorage(next);
     if (mode === 'REAL_TIME') {
       setTimeSpeed(1);
       showToast('Mode Real-Time aktif: waktu Pagi–Malam berjalan otomatis.', 'INFO');
@@ -396,31 +318,23 @@ export default function App() {
   };
 
   const handleSave = () => {
-    if (!gameState) return;
+    if (!gameState || !user) return;
     soundFX.click();
-    const localOk = saveGameToStorage(gameState);
-    if (localOk) {
-      setSavedGame(gameState);
-      setSaveFlash(true);
-      setTimeout(() => setSaveFlash(false), 1400);
-    }
-    if (user) {
-      void saveToCloudSlot(activeSlotId, gameState, { force: true }).then((res) => {
-        if (res.ok) {
-          showToast(
-            `Kronik peradaban tersimpan permanen ke Cloud (${activeSlotLabel}) & perangkat.`,
-            'SUCCESS'
-          );
-        } else {
-          showToast(
-            res.error ?? 'Tersimpan di perangkat lokal, namun sinkronisasi Cloud gagal.',
-            'ERROR'
-          );
-        }
-      });
-    } else if (localOk) {
-      showToast('Kronik tersimpan di perangkat lokal. Masuk Google di Menu untuk Cloud Save.', 'SUCCESS');
-    }
+    void saveToCloudSlot(activeSlotId, gameState, { force: true }).then((res) => {
+      if (res.ok) {
+        setSaveFlash(true);
+        setTimeout(() => setSaveFlash(false), 1400);
+        showToast(
+          `Kronik peradaban tersimpan permanen ke Cloud (${activeSlotLabel}).`,
+          'SUCCESS'
+        );
+      } else {
+        showToast(
+          res.error ?? 'Sinkronisasi ke Cloud gagal. Periksa koneksi lalu coba lagi.',
+          'ERROR'
+        );
+      }
+    });
   };
 
   const handleToggleMute = () => {
@@ -459,16 +373,11 @@ export default function App() {
       tutorialDismissed: !gameState.tutorialDismissed,
     };
     setGameState(next);
-    saveGameToStorage(next);
   };
 
   const handleReturnTitle = () => {
-    if (gameState) {
-      saveGameToStorage(gameState);
-      setSavedGame(gameState);
-      if (user) {
-        void saveToCloudSlot(activeSlotId, gameState);
-      }
+    if (gameState && user) {
+      void saveToCloudSlot(activeSlotId, gameState);
     }
     soundFX.click();
     setGameState(null);
@@ -516,7 +425,6 @@ export default function App() {
       'Langkah 2 selesai! Hunian berdiri. Lanjut berburu fauna purba.'
     );
     setGameState(updated);
-    saveGameToStorage(updated);
     if (res.feedback) pushFeedback(res.feedback);
     setPlacingBuilding(null);
     setSelectedTile({ x, y });
@@ -541,7 +449,6 @@ export default function App() {
       'Langkah 1 selesai! Sumber daya terkumpul. Sekarang bangun hunian pertamamu.'
     );
     setGameState(updated);
-    saveGameToStorage(updated);
     if (res.feedback) pushFeedback(res.feedback);
   };
 
@@ -550,8 +457,6 @@ export default function App() {
     soundFX.click();
     const res = demolishBuilding(gameState, x, y);
     setGameState(res.state);
-    saveGameToStorage(res.state);
-    setSavedGame(res.state);
     if (res.feedback) pushFeedback(res.feedback);
   };
 
@@ -566,8 +471,6 @@ export default function App() {
     soundFX.gather();
     dispatchWorker(x, y);
     setGameState(res.state);
-    saveGameToStorage(res.state);
-    setSavedGame(res.state);
     if (res.feedback) pushFeedback(res.feedback);
   };
 
@@ -582,8 +485,6 @@ export default function App() {
     soundFX.siteDiscover();
     dispatchWorker(x, y);
     setGameState(res.state);
-    saveGameToStorage(res.state);
-    setSavedGame(res.state);
     if (res.feedback) pushFeedback(res.feedback);
     if (res.message) showToast(res.message, 'SUCCESS');
     if (res.state.phase === 'VICTORY') {
@@ -602,8 +503,6 @@ export default function App() {
     soundFX.build();
     dispatchWorker(x, y);
     setGameState(res.state);
-    saveGameToStorage(res.state);
-    setSavedGame(res.state);
     if (res.feedback) pushFeedback(res.feedback);
   };
 
@@ -618,8 +517,6 @@ export default function App() {
     soundFX.build();
     dispatchWorker(x, y);
     setGameState(res.state);
-    saveGameToStorage(res.state);
-    setSavedGame(res.state);
     if (res.feedback) pushFeedback(res.feedback);
   };
 
@@ -640,7 +537,6 @@ export default function App() {
       'Langkah 3 selesai! Ekspedisi perburuan dijalankan. Sekarang coba lanjut ke musim berikutnya.'
     );
     setGameState(updated);
-    saveGameToStorage(updated);
     setLastHuntReport(res.result);
     pushFeedback(res.feedback);
   };
@@ -665,8 +561,6 @@ export default function App() {
       'Langkah 5 selesai! Teknologi baru dikuasai. Terakhir, coba barter dengan suku tetangga.'
     );
     setGameState(updated);
-    saveGameToStorage(updated);
-    setSavedGame(updated);
     if (res.state.era === 'MESOLITIKUM' && gameState.era !== 'MESOLITIKUM') {
       showToast('Peringatan! Banjir Besar Sundaland dimulai — pantau zona rawan dalam 5 musim.', 'INFO');
     }
@@ -682,8 +576,6 @@ export default function App() {
     }
     soundFX.doctrineAdopt();
     setGameState(res.state);
-    saveGameToStorage(res.state);
-    setSavedGame(res.state);
     if (res.message) showToast(res.message, 'SUCCESS');
   };
 
@@ -697,8 +589,6 @@ export default function App() {
     }
     soundFX.voyageLaunch();
     setGameState(res.state);
-    saveGameToStorage(res.state);
-    setSavedGame(res.state);
     setVoyageBanner(res.message ?? 'Perahu cadik telah bertolak!');
   };
 
@@ -721,8 +611,6 @@ export default function App() {
       'Semua 6 langkah panduan selesai! Peradabanmu siap menaklukkan sejarah Nusantara.'
     );
     setGameState(updated);
-    saveGameToStorage(updated);
-    setSavedGame(updated);
     setBarterBanner(res.message ?? 'Barter berhasil!');
     if (updated.phase === 'VICTORY') soundFX.eraAdvance();
   };
@@ -742,8 +630,6 @@ export default function App() {
       'Semua 6 langkah panduan selesai! Peradabanmu siap menaklukkan sejarah Nusantara.'
     );
     setGameState(updated);
-    saveGameToStorage(updated);
-    setSavedGame(updated);
     setBarterBanner(res.message ?? 'Kafilah darurat terpenuhi!');
     if (updated.phase === 'VICTORY') soundFX.eraAdvance();
   };
@@ -763,8 +649,6 @@ export default function App() {
       'Semua 6 langkah panduan selesai! Peradabanmu siap menaklukkan sejarah Nusantara.'
     );
     setGameState(updated);
-    saveGameToStorage(updated);
-    setSavedGame(updated);
     setBarterBanner(res.message ?? 'Bingkisan diplomasi terkirim.');
     if (updated.phase === 'VICTORY') soundFX.eraAdvance();
   };
@@ -774,8 +658,6 @@ export default function App() {
     const res = healInjuredWithHerbal(gameState);
     soundFX.click();
     setGameState(res.state);
-    saveGameToStorage(res.state);
-    setSavedGame(res.state);
     setHealMessage(res.message);
   };
 
@@ -796,8 +678,6 @@ export default function App() {
       dayProgressRef.current = isAutoTick ? 0.04 : 0.08;
       setDayProgress(dayProgressRef.current);
       setGameState(updated);
-      saveGameToStorage(updated);
-      setSavedGame(updated);
       if (res.feedbacks.length > 0) {
         pushFeedback(res.feedbacks);
       }
@@ -875,8 +755,6 @@ export default function App() {
     soundFX.click();
     const next = resolveHistoricalEvent(gameState, optionId);
     setGameState(next);
-    saveGameToStorage(next);
-    setSavedGame(next);
   };
 
   const handleContinueEndless = () => {
@@ -884,15 +762,24 @@ export default function App() {
     soundFX.click();
     const next: GameState = { ...gameState, phase: 'PLAYING', endlessMode: true };
     setGameState(next);
-    saveGameToStorage(next);
   };
 
-  // Title Screen
+  // Dedicated Google Login Screen before entering Lobby or Gameplay
+  if (!user) {
+    return (
+      <LoginScreen
+        authReady={authReady}
+        authBusy={authBusy}
+        error={cloudError}
+        onSignInGoogle={signInWithGoogle}
+      />
+    );
+  }
+
+  // Signed-in Lobby & Cloud Save Slots Screen
   if (!gameState || !projection) {
     return (
       <TitleScreen
-        savedGame={savedGame}
-        authReady={authReady}
         user={user}
         authBusy={authBusy}
         cloudLoading={cloudLoading}
@@ -900,17 +787,11 @@ export default function App() {
         activeSlotId={activeSlotId}
         cloudError={cloudError}
         onSelectCloudSlot={setActiveSlotId}
-        onSignInGoogle={signInWithGoogle}
         onSignOut={signOutUser}
         onRefreshCloud={refreshCloudSaves}
         onLoadCloudSave={handleLoadCloudSave}
         onDeleteCloudSave={deleteCloudSlot}
-        onUploadLocalToCloud={handleUploadLocalToCloud}
         onStartNew={handleStartNew}
-        onContinue={handleContinue}
-        onExportSave={handleExportSave}
-        onImportSave={handleImportSave}
-        onDeleteSave={handleDeleteSave}
       />
     );
   }
@@ -925,7 +806,6 @@ export default function App() {
         muted={muted}
         ambientMuted={ambientMuted}
         saveFlash={saveFlash}
-        cloudConnected={Boolean(user)}
         cloudSaving={syncStatus === 'SAVING'}
         activeSlotLabel={activeSlotLabel}
         onToggleMute={handleToggleMute}

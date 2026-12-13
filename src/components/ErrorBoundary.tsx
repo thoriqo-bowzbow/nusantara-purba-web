@@ -1,6 +1,5 @@
 import React from 'react';
-import { AlertTriangle, RotateCcw, Trash2 } from 'lucide-react';
-import { clearSavedGame } from '../game/engine';
+import { AlertTriangle, RotateCcw } from 'lucide-react';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -28,11 +27,6 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     window.location.reload();
   };
 
-  handleResetAndReload = () => {
-    clearSavedGame();
-    window.location.reload();
-  };
-
   render() {
     if (this.state.hasError) {
       return (
@@ -43,27 +37,21 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               <h1 className="font-pixel text-base text-white">Pemulihan Permainan</h1>
             </div>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Permainan mengalami gangguan sementara. Kamu dapat memuat ulang halaman atau mereset data simpan lokal jika file tersimpan sebelumnya rusak.
+              Permainan mengalami gangguan sementara. Progres peradabanmu tetap aman di Cloud — silakan muat ulang halaman untuk melanjutkan.
             </p>
             {this.state.errorMessage && (
               <div className="text-[11px] font-mono text-slate-400 bg-[#12171A] border border-[#263038] rounded-md p-2.5 break-words">
                 {this.state.errorMessage}
               </div>
             )}
-            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+            <div className="pt-1">
               <button
+                type="button"
                 onClick={this.handleReload}
-                className="flex-1 min-h-[44px] flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold bg-[#D98A2B] hover:bg-[#E59B3E] text-[#121619] rounded-md transition-colors cursor-pointer"
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold bg-[#D98A2B] hover:bg-[#E59B3E] text-[#121619] rounded-md transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Muat Ulang Game</span>
-              </button>
-              <button
-                onClick={this.handleResetAndReload}
-                className="flex-1 min-h-[44px] flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium bg-[#2B1B1D] hover:bg-[#3A2225] border border-rose-900/60 text-rose-200 rounded-md transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>Reset Save Lokal</span>
               </button>
             </div>
           </div>

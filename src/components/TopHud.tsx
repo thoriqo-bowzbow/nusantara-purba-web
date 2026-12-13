@@ -13,7 +13,6 @@ import {
   LogOut,
   Moon,
   Music,
-  Save,
   Shield,
   Sun,
   Sunrise,
@@ -35,7 +34,6 @@ interface TopHudProps {
   muted: boolean;
   ambientMuted: boolean;
   saveFlash: boolean;
-  cloudConnected?: boolean;
   cloudSaving?: boolean;
   activeSlotLabel?: string;
   onToggleMute: () => void;
@@ -72,7 +70,6 @@ export const TopHud: React.FC<TopHudProps> = ({
   muted,
   ambientMuted,
   saveFlash,
-  cloudConnected = false,
   cloudSaving = false,
   activeSlotLabel = 'Slot 1',
   onToggleMute,
@@ -319,18 +316,10 @@ export const TopHud: React.FC<TopHudProps> = ({
                   onSave();
                   setDetailOpen(false);
                 }}
-                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
-                  cloudConnected
-                    ? 'bg-[#172822] border-emerald-600/60 text-emerald-200'
-                    : 'bg-[#22292E] border-[#344048] text-slate-200'
-                }`}
+                className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer bg-[#172822] border-emerald-600/60 text-emerald-200"
               >
-                {cloudConnected ? (
-                  <Cloud className={`w-4 h-4 ${cloudSaving ? 'animate-pulse text-amber-300' : 'text-emerald-400'}`} />
-                ) : (
-                  <Save className="w-4 h-4" />
-                )}
-                <span>{cloudSaving ? 'Sinkron...' : saveFlash ? 'Tersimpan' : cloudConnected ? 'Cloud' : 'Simpan'}</span>
+                <Cloud className={`w-4 h-4 ${cloudSaving ? 'animate-pulse text-amber-300' : 'text-emerald-400'}`} />
+                <span>{cloudSaving ? 'Sinkron...' : saveFlash ? 'Tersimpan' : 'Cloud'}</span>
               </button>
 
               <button
@@ -537,24 +526,12 @@ export const TopHud: React.FC<TopHudProps> = ({
 
           <button
             onClick={onSave}
-            title={
-              cloudConnected
-                ? `Simpan progres ke Cloud Firestore (${activeSlotLabel}) & perangkat`
-                : 'Simpan progres ke perangkat (Masuk Google di Menu untuk Cloud Save)'
-            }
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              cloudConnected
-                ? 'text-emerald-100 bg-[#172822] hover:bg-[#1E352D] border-emerald-600/60'
-                : 'text-slate-200 bg-[#242B30] hover:bg-[#2F3940] border-[#36424A]'
-            }`}
+            title={`Simpan progres ke Cloud (${activeSlotLabel})`}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer text-emerald-100 bg-[#172822] hover:bg-[#1E352D] border-emerald-600/60"
           >
-            {cloudConnected ? (
-              <Cloud className={`w-3.5 h-3.5 ${cloudSaving ? 'animate-pulse text-amber-300' : 'text-emerald-400'}`} />
-            ) : (
-              <Save className="w-3.5 h-3.5" />
-            )}
+            <Cloud className={`w-3.5 h-3.5 ${cloudSaving ? 'animate-pulse text-amber-300' : 'text-emerald-400'}`} />
             <span>
-              {cloudSaving ? 'Menyimpan...' : saveFlash ? 'Tersimpan' : cloudConnected ? `Simpan · ${activeSlotLabel}` : 'Simpan'}
+              {cloudSaving ? 'Menyimpan...' : saveFlash ? 'Tersimpan' : `Simpan · ${activeSlotLabel}`}
             </span>
           </button>
 

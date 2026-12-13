@@ -8,8 +8,6 @@ import {
   deleteCloudSave,
   ensureUserProfile,
   listCloudSaves,
-  loadActiveCloudSlot,
-  saveActiveCloudSlot,
   saveGameToCloud,
   signInWithGoogleAccount,
   signOutAccount,
@@ -45,7 +43,7 @@ const CloudSaveContext = createContext<CloudSaveContextValue | null>(null);
 
 function formatUserFacingError(error: unknown, fallback: string): string {
   if (isQuotaExceededError(error)) {
-    return 'Kuota harian gratis Firestore telah tercapai. Data tetap aman di perangkat lokal dan kuota akan reset besok.';
+    return 'Kuota harian gratis Firestore telah tercapai. Coba simpan kembali besok setelah kuota reset.';
   }
   const msg = error instanceof Error ? error.message : String(error);
   if (msg.includes('auth/popup-closed-by-user') || msg.includes('auth/cancelled-popup-request')) {
@@ -55,7 +53,7 @@ function formatUserFacingError(error: unknown, fallback: string): string {
     return 'Popup login Google diblokir browser. Izinkan popup lalu coba lagi.';
   }
   if (msg.includes('auth/network-request-failed') || msg.includes('client is offline')) {
-    return 'Koneksi internet terputus. Perubahan tetap tersimpan di browser lokal.';
+    return 'Koneksi internet terputus. Periksa jaringan lalu coba simpan ulang.';
   }
   return fallback;
 }
@@ -66,7 +64,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [authBusy, setAuthBusy] = useState(false);
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudSaves, setCloudSaves] = useState<CloudSaveRecord[]>([]);
-  const [activeSlotId, setActiveSlotIdState] = useState<CloudSaveSlotId>(() => loadActiveCloudSlot());
+  const [activeSlotId, setActiveSlotIdState] = useState<CloudSaveSlotId>('slot-1');
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('IDLE');
   const [cloudError, setCloudError] = useState<string | null>(null);
 
@@ -77,7 +75,6 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const setActiveSlotId = useCallback((slotId: CloudSaveSlotId) => {
     setActiveSlotIdState(slotId);
-    saveActiveCloudSlot(slotId);
   }, []);
 
   const hydrateFromCloud = useCallback(async (signedInUser: User) => {
@@ -96,6 +93,12 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         sigMap[rec.slotId] = computeCloudSaveSignature(rec.state);
       }
       syncedSignatureRef.current = sigMap;
+      if (records.length > 0) {
+        const latest = [...records].sort((a, b) => b.updatedAtMs - a.updatedAtMs)[0];
+        setActiveSlotIdState(latest.slotId);
+      } else {
+        setActiveSlotIdState('slot-1');
+      }
     } catch (error) {
       setCloudError(
         formatUserFacingError(error, 'Gagal memuat data simpanan cloud. Periksa koneksi lalu coba lagi.')
@@ -204,7 +207,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         } catch (error) {
           const message = formatUserFacingError(
             error,
-            'Gagal menyimpan progres ke Cloud. Data lokal tetap aman.'
+            'Gagal menyimpan progres ke Cloud. Periksa koneksi lalu coba lagi.'
           );
           setSyncStatus('ERROR');
           setCloudError(message);

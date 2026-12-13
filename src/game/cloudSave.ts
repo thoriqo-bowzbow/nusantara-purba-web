@@ -31,28 +31,6 @@ import type { GameState } from './types';
 export { CLOUD_SAVE_SLOTS, computeCloudSaveSignature, isValidCloudSlotId } from './cloudSavePayload';
 export type { CloudSaveRecord, CloudSaveSlotId } from './cloudSavePayload';
 
-const ACTIVE_SLOT_STORAGE_KEY = 'nusantara_purba_active_cloud_slot_v1';
-
-export function loadActiveCloudSlot(): CloudSaveSlotId {
-  try {
-    const raw = localStorage.getItem(ACTIVE_SLOT_STORAGE_KEY);
-    if (raw === 'slot-1' || raw === 'slot-2' || raw === 'slot-3') {
-      return raw;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return 'slot-1';
-}
-
-export function saveActiveCloudSlot(slotId: CloudSaveSlotId): void {
-  try {
-    localStorage.setItem(ACTIVE_SLOT_STORAGE_KEY, slotId);
-  } catch {
-    // ignore storage errors
-  }
-}
-
 export async function signInWithGoogleAccount(): Promise<User> {
   const credential = await signInWithPopup(auth, googleProvider);
   return credential.user;
