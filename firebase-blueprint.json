@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "Profil Pemain",
+      "description": "Profil privat pemain Nusantara Purba yang menjadi induk kepemilikan slot penyimpanan cloud.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID pemilik akun."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nama tampilan pemain."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^https://.*$",
+          "description": "URL foto profil HTTPS opsional dari akun Google."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat profil pertama kali dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat profil terakhir diperbarui."
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "CloudSave": {
+      "title": "Slot Simpanan Peradaban Cloud",
+      "description": "Data lengkap progres permainan Nusantara Purba per slot cloud milik pemain dalam bentuk native Map/List.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik slot simpanan."
+        },
+        "slotId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "enum": ["slot-1", "slot-2", "slot-3"],
+          "description": "Identitas slot penyimpanan cloud."
+        },
+        "tribeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Nama suku atau desa pemain."
+        },
+        "leaderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Nama tetua atau pemimpin suku."
+        },
+        "clanId": {
+          "type": "string",
+          "maxLength": 16,
+          "enum": ["sangiran", "maros", "bengawan", "sampung"],
+          "description": "Klan leluhur pilihan pemain."
+        },
+        "era": {
+          "type": "string",
+          "maxLength": 20,
+          "enum": ["PLEISTOSEN", "MESOLITIKUM", "NEOLITIKUM", "MEGALITIKUM", "KEDATUAN"],
+          "description": "Era arkeologis saat ini."
+        },
+        "difficulty": {
+          "type": "string",
+          "maxLength": 16,
+          "enum": ["PENGEMBARA", "BERTAHAN", "REALISTIS"],
+          "description": "Tingkat kesulitan permainan."
+        },
+        "phase": {
+          "type": "string",
+          "maxLength": 16,
+          "enum": ["TITLE_MENU", "PLAYING", "VICTORY", "GAME_OVER"],
+          "description": "Fase permainan saat ini."
+        },
+        "turn": {
+          "type": "integer",
+          "description": "Nomor musim saat ini (1-99999)."
+        },
+        "yearNumeric": {
+          "type": "integer",
+          "description": "Tahun arkeologis numerik (-50000 sampai 50000)."
+        },
+        "population": {
+          "type": "integer",
+          "description": "Jumlah penduduk desa saat ini (0-500)."
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Versi skema dokumen save cloud (1-10)."
+        },
+        "state": {
+          "type": "object",
+          "description": "Native Firestore Map berisi seluruh GameState tervalidasi (peta 256 petak 16x16, sumber daya, teknologi, suku, kronik)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat slot pertama kali dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat slot terakhir disimpan."
+        }
+      },
+      "required": [
+        "ownerId",
+        "slotId",
+        "tribeName",
+        "leaderName",
+        "clanId",
+        "era",
+        "difficulty",
+        "phase",
+        "turn",
+        "yearNumeric",
+        "population",
+        "schemaVersion",
+        "state",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Dokumen profil induk milik masing-masing pemain (hanya dapat diakses pemilik)."
+    },
+    "/users/{userId}/saves/{slotId}": {
+      "schema": {
+        "$ref": "#/entities/CloudSave"
+      },
+      "description": "Subkoleksi slot simpanan cloud (slot-1, slot-2, slot-3) milik pemain yang terikat pada dokumen induk /users/{userId}."
+    }
+  }
+}

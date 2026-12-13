@@ -1,0 +1,6 @@
+{
+  "name": "Nusantara Purba: Kronik Sundaland",
+  "description": "Game simulator peradaban 2D pixel art isometrik tentang perjuangan manusia purba di Nusantara dari Zaman Es (Sundaland) hingga Awal Kerajaan Nusantara (Kedatuan).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

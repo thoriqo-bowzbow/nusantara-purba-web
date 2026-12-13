@@ -1,0 +1,256 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlotId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 32
+        && id.matches('^[a-zA-Z0-9_\\-]+$')
+        && id in ['slot-1', 'slot-2', 'slot-3'];
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && (!('photoUrl' in data)
+          || data.photoUrl == null
+          || (data.photoUrl is string
+            && data.photoUrl.size() >= 8
+            && data.photoUrl.size() <= 512
+            && data.photoUrl.matches('^https://.*$')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGameStateMap(st) {
+      return st is map
+        && st.keys().hasAll(['gridSize', 'tiles', 'resources', 'tribes', 'unlockedTechs', 'chronicle'])
+        && st.gridSize is int
+        && st.gridSize == 16
+        && st.tiles is list
+        && st.tiles.size() == 256
+        && st.tiles[0] is map
+        && st.resources is map
+        && st.tribes is list
+        && st.tribes.size() >= 1
+        && st.tribes.size() <= 10
+        && st.tribes[0] is map
+        && st.unlockedTechs is list
+        && st.unlockedTechs.size() >= 1
+        && st.unlockedTechs.size() <= 60
+        && st.unlockedTechs[0] is string
+        && st.chronicle is list
+        && st.chronicle.size() <= 60
+        && (st.chronicle.size() == 0 || st.chronicle[0] is map);
+    }
+
+    function isValidCloudSave(data, slotId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'slotId',
+          'tribeName',
+          'leaderName',
+          'clanId',
+          'era',
+          'difficulty',
+          'phase',
+          'turn',
+          'yearNumeric',
+          'population',
+          'schemaVersion',
+          'state',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'slotId',
+          'tribeName',
+          'leaderName',
+          'clanId',
+          'era',
+          'difficulty',
+          'phase',
+          'turn',
+          'yearNumeric',
+          'population',
+          'schemaVersion',
+          'state',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.slotId is string
+        && data.slotId == slotId
+        && isValidSlotId(data.slotId)
+        && data.tribeName is string
+        && data.tribeName.size() >= 1
+        && data.tribeName.size() <= 24
+        && data.leaderName is string
+        && data.leaderName.size() >= 1
+        && data.leaderName.size() <= 24
+        && data.clanId is string
+        && data.clanId.size() <= 16
+        && data.clanId in ['sangiran', 'maros', 'bengawan', 'sampung']
+        && data.era is string
+        && data.era.size() <= 20
+        && data.era in ['PLEISTOSEN', 'MESOLITIKUM', 'NEOLITIKUM', 'MEGALITIKUM', 'KEDATUAN']
+        && data.difficulty is string
+        && data.difficulty.size() <= 16
+        && data.difficulty in ['PENGEMBARA', 'BERTAHAN', 'REALISTIS']
+        && data.phase is string
+        && data.phase.size() <= 16
+        && data.phase in ['TITLE_MENU', 'PLAYING', 'VICTORY', 'GAME_OVER']
+        && data.turn is int
+        && data.turn >= 1
+        && data.turn <= 99999
+        && data.yearNumeric is int
+        && data.yearNumeric >= -50000
+        && data.yearNumeric <= 50000
+        && data.population is int
+        && data.population >= 0
+        && data.population <= 500
+        && data.schemaVersion is int
+        && data.schemaVersion >= 1
+        && data.schemaVersion <= 10
+        && isValidGameStateMap(data.state)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} (Owner-only private profile) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update display profile metadata
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // --- Subcollection: /users/{userId}/saves/{slotId} (Master-gated cloud saves) ---
+      match /saves/{slotId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidSlotId(slotId)
+          && isOwner(userId)
+          && (resource == null || existing().ownerId == request.auth.uid)
+          && parentUserExists(userId);
+
+        allow list: if isSignedIn()
+          && isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid
+          && parentUserExists(userId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidSlotId(slotId)
+          && isOwner(userId)
+          && isValidCloudSave(incoming(), slotId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidSlotId(slotId)
+          && isOwner(userId)
+          && isValidCloudSave(incoming(), slotId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().slotId == existing().slotId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            // Action: Overwrite/sync civilization save progress in this slot
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'tribeName',
+              'leaderName',
+              'clanId',
+              'era',
+              'difficulty',
+              'phase',
+              'turn',
+              'yearNumeric',
+              'population',
+              'schemaVersion',
+              'state',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidSlotId(slotId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+      }
+    }
+  }
+}
