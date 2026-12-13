@@ -36,7 +36,6 @@ interface CloudSaveContextValue {
   ) => Promise<{ ok: boolean; skipped?: boolean; error?: string }>;
   deleteCloudSlot: (slotId: CloudSaveSlotId) => Promise<{ ok: boolean; error?: string }>;
   markSlotSynced: (slotId: CloudSaveSlotId, state: GameState) => void;
-  clearCloudError: () => void;
 }
 
 const CloudSaveContext = createContext<CloudSaveContextValue | null>(null);
@@ -245,8 +244,6 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [user]
   );
 
-  const clearCloudError = useCallback(() => setCloudError(null), []);
-
   const value = useMemo<CloudSaveContextValue>(
     () => ({
       authReady,
@@ -264,13 +261,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       saveToCloudSlot,
       deleteCloudSlot,
       markSlotSynced,
-      clearCloudError,
     }),
     [
       activeSlotId,
       authBusy,
       authReady,
-      clearCloudError,
       cloudError,
       cloudLoading,
       cloudSaves,

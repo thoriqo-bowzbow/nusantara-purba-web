@@ -2,7 +2,7 @@
 
 Simulator peradaban prasejarah Nusantara bergaya 2D pixel-art isometrik. Pimpin komunitas manusia purba melewati lima era arkeologis—dari **Zaman Es Pleistosen (Sundaland)** dan krisis **Banjir Besar Sundaland** bertahap hingga kejayaan **Kedatuan Nusantara Pertama**.
 
-Game ini berjalan **100% di browser** tanpa memerlukan server backend, database, maupun API key.
+Mendukung **Login Google**, **3 Slot Cloud Save permanen lintas perangkat (Firebase Firestore)**, serta deployment **Cloudflare Workers Static Assets** dengan reverse proxy custom auth domain.
 
 ---
 
@@ -76,7 +76,7 @@ npm run clean
 - **Ekspedisi Perahu Cadik & Museum Arkeologi**: kirim awak melintasi 4 rute Nusantara pascabanjir untuk memburu 6 artefak legendaris (*Nekara Pejeng*, *Kapak Rote*, *Arca Pasemah*, *Belati Ngandong*, *Manik Buni*, *Lukisan Leang*).
 - **25 Event Historis Per Era & 5 Kisah Berantai**: 5 event khas per era dengan konsekuensi lanjutan 2 tahap dan jaminan minimal satu opsi bebas biaya stok agar bebas *soft-lock*.
 - **3 Jalur Kemenangan & Kartu Prasasti PNG**: raih kemenangan lewat jalur **Monumen Budaya**, **Jejaring Maritim**, atau **Lumbung Nusantara** (dipantau di tab **Kejayaan**), lalu unduh **Kartu Prasasti `1200×630` PNG** berisi ringkasan kronik dan minimap desa isometrik.
-- **4 Klan, Dual Mode Waktu & Cadangan Save JSON**: mendukung Klan Sangiran/Maros/Bengawan/Sampung, mode **Per Musim** & **Real-Time** (`Jeda / 1× / 2×`), penyimpanan otomatis `localStorage`, ekspor/impor `.json`, dan kompatibilitas hidrasi save lama.
+- **4 Klan, Dual Mode Waktu & 3 Slot Cloud Save Permanen**: mendukung Klan Sangiran/Maros/Bengawan/Sampung, mode **Per Musim** & **Real-Time** (`Jeda / 1× / 2×`), autentikasi Google, sinkronisasi otomatis ke Firestore (3 slot per pemain), dan validasi hidrasi save ketat.
 
 ---
 
@@ -100,12 +100,14 @@ npm run clean
   - `tech.ts` — prasyarat riset teknologi, transisi era, dan pemicu peringatan hitung mundur Banjir Besar Sundaland.
   - `events.ts` — 25 event historis per era, 5 event berantai 2 tahap, validasi biaya opsi (plus *fallback* save lama), dan resolusi efek.
   - `economy.ts` — simulasi giliran tunggal (`computeVillageSimulation`), proyeksi HUD, cuaca, predator, hitung mundur gelombang banjir, kepulangan ekspedisi, dan `resolveTurn`.
-  - `save.ts` — validasi & hidrasi save v1/v2, `localStorage`, serta ekspor/impor JSON.
+  - `save.ts` — validasi & hidrasi ketat `GameState` yang dimuat dari Cloud Save Firestore.
+- `cloudSave.ts`, `cloudSavePayload.ts`, `authDomain.ts` — layanan Firebase Auth + Firestore Cloud Save 3 slot dan resolusi custom auth domain (`riqo.my.id`).
+- `worker/index.js` & `wrangler.jsonc` — Cloudflare Worker reverse proxy `/__/auth/*` dan `/__/firebase/*` + penyajian aset statis `dist/`.
 
-Unit test berada di `src/game/__tests__/` (`economy`, `hunting`, `barter`, `flood-and-tech`, `events-and-save`, dan `upgrades-v2`).
+Unit test berada di `src/game/__tests__/` (`economy`, `hunting`, `barter`, `flood-and-tech`, `events-and-save`, `upgrades-v2`, `cloud-save`) dan `firestore.rules.test.ts`.
 
 ---
 
-## Catatan Lingkungan
+## Catatan Deployment
 
-Tidak ada file `.env` yang wajib dibuat. Lihat `.env.example` jika ingin mengatur opsi `DISABLE_HMR` untuk keperluan pengembangan.
+Deploy otomatis ke **Cloudflare Workers** menggunakan `npm run build` dan `npx wrangler deploy` (konfigurasi di `wrangler.jsonc`). Aturan keamanan database tersimpan di `firestore.rules`.

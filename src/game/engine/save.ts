@@ -1,4 +1,4 @@
-// Save-state hydration, validation, localStorage persistence, and JSON import/export.
+// Cloud save-state hydration and strict structural validation.
 
 import {
   ARCHAEOLOGY_SITE_MAP,
@@ -41,7 +41,6 @@ import {
   GRID_SIZE,
   MAX_BUILDING_LEVEL,
   nextId,
-  SAVE_KEY,
 } from './core';
 
 const ALL_RESOURCE_KEYS: ResourceKey[] = [...TRADEABLE_KEYS, 'pengetahuan'];
@@ -52,7 +51,7 @@ function toSafeInt(val: unknown, fallback: number, min = 0, max = 999999): numbe
 }
 
 /**
- * Strictly validates and hydrates a serialized GameState from localStorage or JSON backup.
+ * Strictly validates and hydrates a serialized GameState loaded from Firestore Cloud Save.
  * Prevents corrupted, truncated, or malformed save data from crashing the game.
  */
 export function validateAndHydrateGameState(raw: unknown): GameState | null {
@@ -318,67 +317,4 @@ export function validateAndHydrateGameState(raw: unknown): GameState | null {
       floodSurvived: Boolean(parsed.stats?.floodSurvived),
     },
   };
-}
-
-export function saveGameToStorage(state: GameState): boolean {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function loadGameFromStorage(): GameState | null {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    return validateAndHydrateGameState(parsed);
-  } catch {
-    return null;
-  }
-}
-
-export function exportSaveJson(state: GameState): string {
-  return JSON.stringify(
-    {
-      format: 'nusantara-purba-save',
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      state,
-    },
-    null,
-    2
-  );
-}
-
-const MAX_IMPORT_BYTES = 512 * 1024; // 512 KB cap for safety
-
-export function parseImportedSaveJson(jsonText: string): { state: GameState | null; error?: string } {
-  if (!jsonText || jsonText.length > MAX_IMPORT_BYTES) {
-    return { state: null, error: 'Ukuran file save tidak valid atau terlalu besar (maks 512 KB).' };
-  }
-  try {
-    const parsed: unknown = JSON.parse(jsonText);
-    const candidate =
-      parsed && typeof parsed === 'object' && 'state' in parsed
-        ? (parsed as { state: unknown }).state
-        : parsed;
-    const validated = validateAndHydrateGameState(candidate);
-    if (!validated) {
-      return { state: null, error: 'Format file save tidak sesuai atau data korup.' };
-    }
-    return { state: validated };
-  } catch {
-    return { state: null, error: 'File JSON tidak dapat dibaca. Pastikan memilih file cadangan yang benar.' };
-  }
-}
-
-export function clearSavedGame(): void {
-  try {
-    localStorage.removeItem(SAVE_KEY);
-  } catch {
-    // ignore
-  }
 }

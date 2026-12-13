@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { resolveFirebaseAuthDomain } from '../authDomain';
 import {
   buildCloudSaveWritePayload,
   buildUserProfileCreatePayload,
@@ -9,6 +10,7 @@ import {
   stripUndefinedDeep,
 } from '../cloudSavePayload';
 import { createNewGame, resolveTurn } from '../engine';
+import { isFirebaseAuthProxyPath, rewriteProxyLocation } from '../../../worker/index.js';
 
 describe('Cloud Save Payload & Blueprint Compliance', () => {
   it('builds a strict create payload with native Map/List state and no undefined fields', () => {
@@ -124,5 +126,35 @@ describe('Cloud Save Payload & Blueprint Compliance', () => {
     expect('b' in cleaned).toBe(false);
     expect(cleaned.c).toBe(0);
     expect(cleaned.nested).toEqual({ keep: 'ok', arr: [1, null, 0] });
+  });
+
+  it('uses custom authDomain on riqo.my.id when enabled and keeps default firebaseapp.com safely otherwise', () => {
+    const fallback = 'nusantara-purba-id.firebaseapp.com';
+    expect(resolveFirebaseAuthDomain('riqo.my.id', fallback)).toBe(fallback);
+    expect(resolveFirebaseAuthDomain('riqo.my.id', fallback, true)).toBe('riqo.my.id');
+    expect(resolveFirebaseAuthDomain('www.riqo.my.id', fallback, true)).toBe('www.riqo.my.id');
+    expect(resolveFirebaseAuthDomain('RIQO.MY.ID', fallback, true)).toBe('riqo.my.id');
+    expect(resolveFirebaseAuthDomain('localhost', fallback, true)).toBe(fallback);
+    expect(resolveFirebaseAuthDomain('ais-dev-test.asia-southeast1.run.app', fallback, true)).toBe(fallback);
+    expect(resolveFirebaseAuthDomain(undefined, fallback, true)).toBe(fallback);
+  });
+
+  it('matches Firebase Auth proxy paths and rewrites upstream firebaseapp redirects cleanly', () => {
+    expect(isFirebaseAuthProxyPath('/__/auth/handler')).toBe(true);
+    expect(isFirebaseAuthProxyPath('/__/auth/iframe')).toBe(true);
+    expect(isFirebaseAuthProxyPath('/__/firebase/init.json')).toBe(true);
+    expect(isFirebaseAuthProxyPath('/')).toBe(false);
+    expect(isFirebaseAuthProxyPath('/assets/index.js')).toBe(false);
+
+    expect(
+      rewriteProxyLocation(
+        'https://nusantara-purba-id.firebaseapp.com/__/auth/handler?code=abc',
+        'https://riqo.my.id'
+      )
+    ).toBe('https://riqo.my.id/__/auth/handler?code=abc');
+
+    expect(
+      rewriteProxyLocation('https://accounts.google.com/o/oauth2/auth', 'https://riqo.my.id')
+    ).toBe('https://accounts.google.com/o/oauth2/auth');
   });
 });

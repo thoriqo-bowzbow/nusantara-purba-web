@@ -3,7 +3,6 @@
 import { TECH_MAP } from '../data';
 import type { ActiveExpedition, DayPhase, GameState, WorldTile } from '../types';
 
-export const SAVE_KEY = 'nusantara_purba_kronik_v1';
 export const GRID_SIZE = 16;
 export const BASE_STORAGE_CAPACITY = 45;
 export const MAX_BUILDING_LEVEL = 3;

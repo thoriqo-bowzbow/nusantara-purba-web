@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canAffordEventOption,
   createNewGame,
-  exportSaveJson,
   getTile,
-  parseImportedSaveJson,
   resolveHistoricalEvent,
   resolveTurn,
   validateAndHydrateGameState,
@@ -98,15 +96,16 @@ describe('events affordability & save validation', () => {
     expect(hCamp?.building?.condition).toBe(100);
   });
 
-  it('round-trips exported JSON saves and rejects corrupt payloads', () => {
+  it('round-trips serialized saves through validateAndHydrateGameState and rejects corrupt payloads', () => {
     const state = createNewGame('REALISTIS');
-    const json = exportSaveJson(state);
-    const parsed = parseImportedSaveJson(json);
-    expect(parsed.error).toBeUndefined();
-    expect(parsed.state?.difficulty).toBe('REALISTIS');
-    expect(parsed.state?.turn).toBe(state.turn);
+    const cloned = JSON.parse(JSON.stringify(state)) as unknown;
+    const hydrated = validateAndHydrateGameState(cloned);
+    expect(hydrated).not.toBeNull();
+    expect(hydrated?.difficulty).toBe('REALISTIS');
+    expect(hydrated?.turn).toBe(state.turn);
 
-    expect(parseImportedSaveJson('{not-json').state).toBeNull();
-    expect(parseImportedSaveJson('{"version":1,"state":{}}').state).toBeNull();
+    expect(validateAndHydrateGameState(null)).toBeNull();
+    expect(validateAndHydrateGameState('not-an-object')).toBeNull();
+    expect(validateAndHydrateGameState({ gridSize: 16, tiles: [] })).toBeNull();
   });
 });
