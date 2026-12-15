@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Layers, Waves } from 'lucide-react';
 import { ActionDock, ActivePanel } from './components/ActionDock';
 import { BarterModal } from './components/BarterModal';
@@ -103,7 +103,6 @@ export default function App() {
   const [workerTask, setWorkerTask] = useState<WorkerTask | null>(null);
   const [saveFlash, setSaveFlash] = useState(false);
   const [dayProgress, setDayProgress] = useState(0.08);
-  const dayProgressRef = useRef(0.08);
 
   const [lastHuntReport, setLastHuntReport] = useState<{
     success: boolean;
@@ -279,7 +278,6 @@ export default function App() {
     if (user) {
       void saveToCloudSlot(slotId, fresh, { force: true });
     }
-    dayProgressRef.current = 0.08;
     setDayProgress(0.08);
     setActivePanel('NONE');
     setHikayatTab(null);
@@ -302,7 +300,6 @@ export default function App() {
     setActiveSlotId(record.slotId);
     markSlotSynced(record.slotId, normalized);
     setGameState(normalized);
-    dayProgressRef.current = 0.08;
     setDayProgress(0.08);
     setOverlayMode('NONE');
     setWorkerTask(null);
@@ -392,11 +389,15 @@ export default function App() {
     if (panel !== 'SURVIVAL') setHealMessage(null);
   };
 
-  const handleSelectTile = (x: number, y: number) => {
+  const handleSelectTile = useCallback((x: number, y: number) => {
     soundFX.click();
     setSelectedTile({ x, y });
-    if (activePanel === 'BUILD') setActivePanel('NONE');
-  };
+    setActivePanel((prev) => (prev === 'BUILD' ? 'NONE' : prev));
+  }, []);
+
+  const handleCancelPlace = useCallback(() => {
+    setPlacingBuilding(null);
+  }, []);
 
   const handleSelectBuildingToPlace = (type: BuildingType) => {
     soundFX.click();
@@ -405,30 +406,33 @@ export default function App() {
     setSelectedTile(null);
   };
 
-  const handlePlaceBuildingOnTile = (x: number, y: number) => {
-    if (!gameState || !placingBuilding) return;
-    const res = placeBuilding(gameState, placingBuilding, x, y);
-    if (res.error) {
-      soundFX.error();
-      showToast(res.error, 'ERROR');
-      return;
-    }
-    soundFX.build();
-    soundFX.repairHammer();
-    dispatchWorker(x, y, 'BUILD');
-    const updated = advanceTutorialIf(
-      res.state,
-      1,
-      'Langkah 2 selesai! Hunian berdiri. Lanjut berburu fauna purba.'
-    );
-    setGameState(updated);
-    if (res.feedback) pushFeedback(res.feedback);
-    setPlacingBuilding(null);
-    setSelectedTile({ x, y });
-    if (updated.phase === 'VICTORY') {
-      soundFX.eraAdvance();
-    }
-  };
+  const handlePlaceBuildingOnTile = useCallback(
+    (x: number, y: number) => {
+      if (!gameState || !placingBuilding) return;
+      const res = placeBuilding(gameState, placingBuilding, x, y);
+      if (res.error) {
+        soundFX.error();
+        showToast(res.error, 'ERROR');
+        return;
+      }
+      soundFX.build();
+      soundFX.repairHammer();
+      dispatchWorker(x, y, 'BUILD');
+      const updated = advanceTutorialIf(
+        res.state,
+        1,
+        'Langkah 2 selesai! Hunian berdiri. Lanjut berburu fauna purba.'
+      );
+      setGameState(updated);
+      if (res.feedback) pushFeedback(res.feedback);
+      setPlacingBuilding(null);
+      setSelectedTile({ x, y });
+      if (updated.phase === 'VICTORY') {
+        soundFX.eraAdvance();
+      }
+    },
+    [advanceTutorialIf, dispatchWorker, gameState, placingBuilding, pushFeedback, showToast]
+  );
 
   const handleGatherTile = (x: number, y: number) => {
     if (!gameState) return;
@@ -669,7 +673,6 @@ export default function App() {
       3,
       'Langkah 4 selesai! Hari baru dimulai dan tenaga pulih. Sekarang teliti teknologi pertama.'
     );
-    dayProgressRef.current = 0.08;
     setDayProgress(0.08);
     setGameState(updated);
     if (res.feedbacks.length > 0) {
@@ -707,7 +710,6 @@ export default function App() {
     if (!gameState) return;
     const spentRatio = 1 - gameState.laborAvailable / Math.max(1, gameState.laborMax);
     const mapped = Math.min(0.86, Math.max(0.08, 0.08 + spentRatio * 0.78));
-    dayProgressRef.current = mapped;
     setDayProgress(mapped);
   }, [gameState?.laborAvailable, gameState?.laborMax, gameState?.turn]);
 
@@ -821,7 +823,7 @@ export default function App() {
           hideMobileControls={Boolean(selectedTile || activePanel === 'BUILD' || placingBuilding)}
           onSelectTile={handleSelectTile}
           onPlaceBuilding={handlePlaceBuildingOnTile}
-          onCancelPlace={() => setPlacingBuilding(null)}
+          onCancelPlace={handleCancelPlace}
           overlayMode={overlayMode}
           onChangeOverlay={setOverlayMode}
           workerTask={workerTask}

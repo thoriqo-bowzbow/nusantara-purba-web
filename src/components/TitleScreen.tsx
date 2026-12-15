@@ -13,9 +13,12 @@ import type { User } from 'firebase/auth';
 import { CLOUD_SAVE_SLOTS, type CloudSaveRecord, type CloudSaveSlotId } from '../game/cloudSave';
 import { CLAN_MAP, CLAN_PRESETS, ERA_MAP } from '../game/data';
 import { createNewGame, formatYear } from '../game/engine';
-import { ClanId, Difficulty, TribeIdentity } from '../game/types';
+import { ClanId, Difficulty, FloatingFeedback, TribeIdentity } from '../game/types';
 import { ClanEmblem } from './ClanEmblem';
 import { IsometricCanvas } from './IsometricCanvas';
+
+const NOOP = () => {};
+const EMPTY_FEEDBACKS: FloatingFeedback[] = [];
 
 interface TitleScreenProps {
   user: User;
@@ -158,10 +161,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           state={backdropWorld}
           selectedTile={null}
           placingBuilding={null}
-          feedbacks={[]}
-          onSelectTile={() => {}}
-          onPlaceBuilding={() => {}}
-          onCancelPlace={() => {}}
+          feedbacks={EMPTY_FEEDBACKS}
+          onSelectTile={NOOP}
+          onPlaceBuilding={NOOP}
+          onCancelPlace={NOOP}
           interactive={false}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0D1114]/94 via-[#121619]/76 to-[#0D1114]/84" />

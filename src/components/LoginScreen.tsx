@@ -3,6 +3,11 @@ import { Cloud, Flame, Layers, ShieldCheck } from 'lucide-react';
 import { createNewGame } from '../game/engine';
 import { IsometricCanvas } from './IsometricCanvas';
 
+import { FloatingFeedback } from '../game/types';
+
+const NOOP = () => {};
+const EMPTY_FEEDBACKS: FloatingFeedback[] = [];
+
 interface LoginScreenProps {
   authReady: boolean;
   authBusy: boolean;
@@ -50,10 +55,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           state={backdropWorld}
           selectedTile={null}
           placingBuilding={null}
-          feedbacks={[]}
-          onSelectTile={() => {}}
-          onPlaceBuilding={() => {}}
-          onCancelPlace={() => {}}
+          feedbacks={EMPTY_FEEDBACKS}
+          onSelectTile={NOOP}
+          onPlaceBuilding={NOOP}
+          onCancelPlace={NOOP}
           interactive={false}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F12]/95 via-[#121619]/80 to-[#0B0F12]/88" />

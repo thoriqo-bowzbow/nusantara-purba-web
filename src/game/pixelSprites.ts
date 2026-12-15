@@ -107,6 +107,12 @@ const BIOME_PALETTE: Record<BiomeType, TilePalette> = {
   },
 };
 
+const HUTAN_TREE_POSITIONS = [
+  { ox: -10, oy: -4 },
+  { ox: 8, oy: -1 },
+  { ox: -1, oy: 4 },
+] as const;
+
 export function drawIsoTile(
   ctx: CanvasRenderingContext2D,
   tile: WorldTile,
@@ -124,16 +130,8 @@ export function drawIsoTile(
 
   if (!tile.explored) {
     const topY = cy;
-    ctx.beginPath();
-    ctx.moveTo(cx, topY - hh);
-    ctx.lineTo(cx + hw, topY);
-    ctx.lineTo(cx, topY + hh);
-    ctx.lineTo(cx - hw, topY);
-    ctx.closePath();
-    ctx.fillStyle = (tile.x + tile.y) % 2 === 0 ? '#18232A' : '#1C2830';
-    ctx.fill();
 
-    // Extruded dark rim
+    // Extruded dark rim drawn first so single top diamond path covers seam cleanly
     ctx.beginPath();
     ctx.moveTo(cx - hw, topY);
     ctx.lineTo(cx, topY + hh);
@@ -152,19 +150,16 @@ export function drawIsoTile(
     ctx.fillStyle = '#0D1318';
     ctx.fill();
 
-    // Subtle drifting mist pixel bars
-    const drift = Math.round(Math.sin(time * 0.9 + tile.x * 0.7 + tile.y * 0.5) * 3);
-    px(ctx, cx - 10 + drift, topY - 3, 12, 2, 'rgba(148, 163, 184, 0.16)');
-    px(ctx, cx - 2 - drift, topY + 3, 10, 2, 'rgba(148, 163, 184, 0.12)');
-
-    ctx.strokeStyle = canExplore && (isHovered || isSelected) ? '#F5B553' : 'rgba(10, 14, 18, 0.35)';
-    ctx.lineWidth = isSelected ? 2 : isHovered && canExplore ? 1.5 : 1;
+    // Single top diamond path reused for base fill, highlight fill, and border stroke
     ctx.beginPath();
     ctx.moveTo(cx, topY - hh);
     ctx.lineTo(cx + hw, topY);
     ctx.lineTo(cx, topY + hh);
     ctx.lineTo(cx - hw, topY);
     ctx.closePath();
+    ctx.fillStyle = (tile.x + tile.y) % 2 === 0 ? '#18232A' : '#1C2830';
+    ctx.fill();
+
     if (isSelected) {
       ctx.fillStyle = 'rgba(217, 138, 43, 0.22)';
       ctx.fill();
@@ -172,7 +167,15 @@ export function drawIsoTile(
       ctx.fillStyle = 'rgba(245, 181, 83, 0.12)';
       ctx.fill();
     }
+
+    ctx.strokeStyle = canExplore && (isHovered || isSelected) ? '#F5B553' : 'rgba(10, 14, 18, 0.35)';
+    ctx.lineWidth = isSelected ? 2 : isHovered && canExplore ? 1.5 : 1;
     ctx.stroke();
+
+    // Subtle drifting mist pixel bars
+    const drift = Math.round(Math.sin(time * 0.9 + tile.x * 0.7 + tile.y * 0.5) * 3);
+    px(ctx, cx - 10 + drift, topY - 3, 12, 2, 'rgba(148, 163, 184, 0.16)');
+    px(ctx, cx - 2 - drift, topY + 3, 10, 2, 'rgba(148, 163, 184, 0.12)');
     return;
   }
 
@@ -180,16 +183,6 @@ export function drawIsoTile(
   const elevOffset =
     tile.elevation === 'tinggi' ? -5 : tile.elevation === 'laut' ? 4 : tile.elevation === 'rendah' ? 2 : 0;
   const topY = cy + elevOffset;
-
-  // Top diamond
-  ctx.beginPath();
-  ctx.moveTo(cx, topY - hh);
-  ctx.lineTo(cx + hw, topY);
-  ctx.lineTo(cx, topY + hh);
-  ctx.lineTo(cx - hw, topY);
-  ctx.closePath();
-  ctx.fillStyle = (tile.x + tile.y) % 2 === 0 ? pal.top : pal.topAlt;
-  ctx.fill();
 
   // Left extruded cliff face
   ctx.beginPath();
@@ -211,15 +204,17 @@ export function drawIsoTile(
   ctx.fillStyle = pal.right;
   ctx.fill();
 
-  // Subtle pixel grid bevel
-  ctx.strokeStyle = 'rgba(10, 14, 18, 0.22)';
-  ctx.lineWidth = 1;
+  // Single top diamond path for fill + pixel grid bevel stroke
   ctx.beginPath();
   ctx.moveTo(cx, topY - hh);
   ctx.lineTo(cx + hw, topY);
   ctx.lineTo(cx, topY + hh);
   ctx.lineTo(cx - hw, topY);
   ctx.closePath();
+  ctx.fillStyle = (tile.x + tile.y) % 2 === 0 ? pal.top : pal.topAlt;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(10, 14, 18, 0.22)';
+  ctx.lineWidth = 1;
   ctx.stroke();
 
   // Procedural pixel micro-details per biome
@@ -271,12 +266,11 @@ export function drawIsoTile(
   // Draw lush pixel trees if Hutan Purba and no building
   if (tile.biome === 'hutan_purba' && !tile.building) {
     const isIce = era === 'PLEISTOSEN';
-    const positions = [
-      { ox: -10, oy: -4, s: 1 },
-      { ox: 8, oy: -1, s: 0.9 },
-      { ox: -1, oy: 4, s: 1.05 },
-    ];
-    for (const p of positions) {
+    const cDark = isIce ? '#234F43' : '#1E5631';
+    const cMid = isIce ? '#326B5B' : '#2E7D32';
+    const cLight = isIce ? '#8EB5AA' : '#58A54C';
+    for (let i = 0; i < HUTAN_TREE_POSITIONS.length; i++) {
+      const p = HUTAN_TREE_POSITIONS[i];
       const tx = cx + p.ox;
       const ty = topY + p.oy;
       // Shadow
@@ -285,9 +279,6 @@ export function drawIsoTile(
       px(ctx, tx - 2, ty - 9, 4, 11, '#5A3E2B');
       px(ctx, tx - 1, ty - 9, 2, 10, '#735139');
       // Layered pixel canopy
-      const cDark = isIce ? '#234F43' : '#1E5631';
-      const cMid = isIce ? '#326B5B' : '#2E7D32';
-      const cLight = isIce ? '#8EB5AA' : '#58A54C';
       px(ctx, tx - 8, ty - 16, 16, 8, cDark);
       px(ctx, tx - 6, ty - 21, 12, 7, cMid);
       px(ctx, tx - 4, ty - 23, 8, 4, cLight);
