@@ -102,7 +102,7 @@ export const BarterModal: React.FC<BarterModalProps> = ({
               Barter Antar Suku Nusantara
             </h2>
             <p className="text-xs text-slate-400 truncate">
-              Kuota {bartersRemaining}/{maxBarters} musim ini · {BARTER_LABOR_COST} Tenaga/transaksi · Cuaca {WEATHER_META[state.weather].name}
+              Kuota {bartersRemaining}/{maxBarters} hari ini · {BARTER_LABOR_COST} Tenaga/transaksi · Cuaca {WEATHER_META[state.weather].name}
             </p>
           </div>
           <button
@@ -167,8 +167,8 @@ export const BarterModal: React.FC<BarterModalProps> = ({
               <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">{tribe.description}</p>
               <p className="text-[11px] text-slate-400">
                 {hasBarteredTribe
-                  ? 'Bonus pertukaran budaya (+Ilmu & Rep) suku ini sudah diambil musim ini.'
-                  : `Bonus budaya tersedia (1×/musim, min. nilai tawaran ${MIN_BARTER_VALUE_FOR_BONUS}).`}
+                  ? 'Bonus pertukaran budaya (+Ilmu & Rep) suku ini sudah diambil hari ini.'
+                  : `Bonus budaya tersedia (1×/hari, min. nilai tawaran ${MIN_BARTER_VALUE_FOR_BONUS}).`}
               </p>
             </div>
 
@@ -209,7 +209,7 @@ export const BarterModal: React.FC<BarterModalProps> = ({
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#F5B553]">
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span>Permintaan Kafilah Darurat ({tribe.urgentRequest.turnsLeft} musim tersisa)</span>
+                  <span>Permintaan Kafilah Darurat ({tribe.urgentRequest.turnsLeft} hari tersisa)</span>
                 </div>
                 <p className="text-xs text-slate-200 leading-relaxed">
                   Butuh{' '}
@@ -474,7 +474,7 @@ export const BarterModal: React.FC<BarterModalProps> = ({
               <ArrowLeftRight className="w-4 h-4" />
               <span>
                 {bartersRemaining <= 0
-                  ? 'Kuota Musim Habis'
+                  ? 'Kuota Harian Habis'
                   : state.laborAvailable < BARTER_LABOR_COST
                   ? 'Tenaga Tidak Cukup'
                   : `Lakukan Barter (${BARTER_LABOR_COST} Tenaga)`}

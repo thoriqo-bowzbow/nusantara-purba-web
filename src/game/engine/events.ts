@@ -809,13 +809,13 @@ export function maybeGenerateEvent(state: GameState): ActiveEvent | null {
           description: 'Melindungi kesehatan warga dan menenangkan kepanikan.',
           costText: '-4 Herbal',
           costs: { herbal: 4 },
-          effectHint: '+12 Kesehatan · +8 Kohesi · Tanah Subur 3 Musim',
+          effectHint: '+12 Kesehatan · +8 Kohesi · Tanah Subur 3 Hari',
         },
         {
           id: 'kumpulkan_abu',
           label: 'Kerahkan warga menebar abu ke lahan desa',
           description: 'Mengorbankan sedikit kesehatan demi panen raya dan pengetahuan geologi.',
-          effectHint: '-8 Kesehatan · +8 Ilmu · Tanah Subur 4 Musim',
+          effectHint: '-8 Kesehatan · +8 Ilmu · Tanah Subur 4 Hari',
         },
       ],
     };
@@ -944,13 +944,13 @@ export function resolveHistoricalEvent(state: GameState, optionId: string): Game
       health = Math.min(100, health + 12);
       cohesion = Math.min(100, cohesion + 8);
       volcTurns = Math.max(volcTurns, 3);
-      note = 'Herbal dibagikan saat hujan abu vulkanik. Tanah subur selama 3 musim!';
+      note = 'Herbal dibagikan saat hujan abu vulkanik. Tanah subur selama 3 hari!';
       break;
     case 'kumpulkan_abu':
       health = Math.max(15, health - 8);
       r.pengetahuan += 8;
       volcTurns = Math.max(volcTurns, 4);
-      note = 'Abu vulkanik disebar ke ladang (+8 Ilmu, Tanah Subur 4 musim).';
+      note = 'Abu vulkanik disebar ke ladang (+8 Ilmu, Tanah Subur 4 hari).';
       break;
 
     // Pleistosen

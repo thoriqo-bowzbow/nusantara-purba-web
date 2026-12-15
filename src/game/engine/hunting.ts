@@ -146,7 +146,7 @@ export function executeHunt(
   if (state.laborAvailable < 1) {
     return {
       state,
-      result: { success: false, injured: 0, meat: 0, hide: 0, ivory: 0, knowledge: 0, summary: 'Tenaga warga habis untuk musim ini.' },
+      result: { success: false, injured: 0, meat: 0, hide: 0, ivory: 0, knowledge: 0, summary: 'Tenaga warga habis untuk hari ini.' },
       feedback: { id: nextId('fb'), tileX: x, tileY: y, text: 'Tenaga habis', color: '#F87171', createdAt: Date.now() },
     };
   }

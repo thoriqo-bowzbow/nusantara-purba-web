@@ -80,7 +80,7 @@ export function researchTech(
           id: 'peringatan_banjir_sundaland',
           title: 'Pertanda Pasang Besar Sundaland!',
           archaeologyTag: 'Mencairnya Paparan Es (~11.000 SM)',
-          description: `Es kutub mulai mencair drastis dan air laut merayap naik dari segala penjuru! Para tetua memperkirakan Banjir Besar Sundaland akan menenggelamkan dataran rendah dalam ${FLOOD_COUNTDOWN_TURNS} musim lewat tiga gelombang pasang. Aktifkan overlay Banjir di peta dan bongkar atau relokasi bangunan berisiko tinggi sebelum tenggelam.${atRisk > 0 ? ` Saat ini ada ${atRisk} bangunan di zona rawan banjir!` : ''}`,
+          description: `Es kutub mulai mencair drastis dan air laut merayap naik dari segala penjuru! Para tetua memperkirakan Banjir Besar Sundaland akan menenggelamkan dataran rendah dalam ${FLOOD_COUNTDOWN_TURNS} hari lewat tiga gelombang pasang. Aktifkan overlay Banjir di peta dan bongkar atau relokasi bangunan berisiko tinggi sebelum tenggelam.${atRisk > 0 ? ` Saat ini ada ${atRisk} bangunan di zona rawan banjir!` : ''}`,
           severity: 'WARNING',
           options: [
             {
@@ -103,7 +103,7 @@ export function researchTech(
           yearLabel: formatYear(newYear),
           era: newEra,
           category: 'CUACA',
-          text: `PERINGATAN: Air laut mulai naik! Banjir Besar Sundaland diprediksi mencapai puncak dalam ${FLOOD_COUNTDOWN_TURNS} musim.`,
+          text: `PERINGATAN: Air laut mulai naik! Banjir Besar Sundaland diprediksi mencapai puncak dalam ${FLOOD_COUNTDOWN_TURNS} hari.`,
         });
       }
     } else if (newEra === 'NEOLITIKUM') {

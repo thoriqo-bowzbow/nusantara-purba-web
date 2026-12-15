@@ -292,7 +292,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     storageBonus: 10,
     spoilageReduction: 0,
     production: { herbal: 3, pengetahuan: 1 },
-    adjacencyTip: 'Menambah +3 Kesehatan/musim & menyembuhkan 1 warga terluka otomatis tiap musim. Dekat Hutan Purba +1 Herbal.',
+    adjacencyTip: 'Menambah +3 Kesehatan/hari & menyembuhkan 1 warga terluka otomatis tiap hari. Dekat Hutan Purba +1 Herbal.',
   },
   {
     type: 'menara_pantau',
@@ -330,7 +330,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     storageBonus: 10,
     spoilageReduction: 0,
     production: { panganSegar: 3, kulitKain: 1, pengetahuan: 1 },
-    adjacencyTip: 'Dekat Hutan Purba menambah +2 Pangan Segar per musim.',
+    adjacencyTip: 'Dekat Hutan Purba menambah +2 Pangan Segar per hari.',
   },
   {
     type: 'kemah_penebang',
@@ -349,7 +349,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     storageBonus: 12,
     spoilageReduction: 0,
     production: { kayu: 5, herbal: 1 },
-    adjacencyTip: 'Hanya di Hutan Purba. Dekat Sungai menambah +2 Kayu per musim lewat jalur rakit.',
+    adjacencyTip: 'Hanya di Hutan Purba. Dekat Sungai menambah +2 Kayu per hari lewat jalur rakit.',
   },
   {
     type: 'pengasapan',
@@ -369,7 +369,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     spoilageReduction: 0.25,
     upkeep: { kayu: 1 },
     production: { panganAwet: 4 },
-    adjacencyTip: 'Dekat Sungai atau Pesisir menghasilkan +2 Pangan Awet/musim. Butuh 1 Kayu agar tetap menyala.',
+    adjacencyTip: 'Dekat Sungai atau Pesisir menghasilkan +2 Pangan Awet/hari. Butuh 1 Kayu agar tetap menyala.',
   },
   {
     type: 'tambang_galian',
@@ -426,7 +426,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     storageBonus: 15,
     spoilageReduction: 0.12,
     production: { garam: 5, panganAwet: 3 },
-    adjacencyTip: 'Hanya di Pesisir. Dekat Para-Para Pengasapan menambah +2 Pangan Awet tiap musim.',
+    adjacencyTip: 'Hanya di Pesisir. Dekat Para-Para Pengasapan menambah +2 Pangan Awet tiap hari.',
   },
   {
     type: 'rumah_panggung',
@@ -483,7 +483,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     storageBonus: 40,
     spoilageReduction: 0.35,
     production: { panganAwet: 2 },
-    adjacencyTip: 'Memperluas batas gudang (+40/komoditas). Dekat Ladang Padi menambah +3 Pangan Awet tiap musim.',
+    adjacencyTip: 'Memperluas batas gudang (+40/komoditas). Dekat Ladang Padi menambah +3 Pangan Awet tiap hari.',
   },
   {
     type: 'kandang_ternak',
@@ -580,7 +580,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     spoilageReduction: 0,
     upkeep: { kayu: 2 },
     production: { bijihLogam: 5, pengetahuan: 4 },
-    adjacencyTip: 'Dekat Galian Batu menambah +3 Bijih & Perunggu tiap musim. Butuh 2 Kayu untuk melebur.',
+    adjacencyTip: 'Dekat Galian Batu menambah +3 Bijih & Perunggu tiap hari. Butuh 2 Kayu untuk melebur.',
   },
   {
     type: 'dermaga_barter',
@@ -618,7 +618,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     storageBonus: 25,
     spoilageReduction: 0,
     production: { tembikar: 3, garam: 2, pengetahuan: 2 },
-    adjacencyTip: 'Menambah +1 kuota barter per musim & memangkas selisih margin barter (-8%).',
+    adjacencyTip: 'Menambah +1 kuota barter per hari & memangkas selisih margin barter (-8%).',
   },
   {
     type: 'galangan_cadik',
@@ -637,7 +637,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     storageBonus: 20,
     spoilageReduction: 0,
     production: { kayu: 2, pengetahuan: 3 },
-    adjacencyTip: 'Hanya di Pesisir. +1 slot ekspedisi bersamaan, -12% risiko badai laut & -1 musim durasi pelayaran.',
+    adjacencyTip: 'Hanya di Pesisir. +1 slot ekspedisi bersamaan, -12% risiko badai laut & -1 hari durasi pelayaran.',
   },
   {
     type: 'benteng_kayu',
@@ -675,7 +675,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     storageBonus: 15,
     spoilageReduction: 0,
     production: { pengetahuan: 10 },
-    adjacencyTip: 'Menghasilkan +10 Pengetahuan/musim & menambah +2 Reputasi ekstra setiap diplomasi/barter suku.',
+    adjacencyTip: 'Menghasilkan +10 Pengetahuan/hari & menambah +2 Reputasi ekstra setiap diplomasi/barter suku.',
   },
   {
     type: 'pendopo_kedatuan',
@@ -959,7 +959,7 @@ export const TECHNOLOGIES: TechDefinition[] = [
     era: 'MEGALITIKUM',
     cost: 72,
     prerequisites: ['peleburan_perunggu'],
-    summary: 'Membuka Pasar Barter & Balai Kafilah (+1 kuota barter/musim & margin tukar lebih hemat).',
+    summary: 'Membuka Pasar Barter & Balai Kafilah (+1 kuota barter/hari & margin tukar lebih hemat).',
     historicalNote: 'Pertemuan kafilah pegunungan, lembah, dan pesisir melahirkan pusat pertukaran tetap sebelum mata uang dikenal.',
     unlocksBuildings: ['pasar_barter'],
   },
@@ -1363,7 +1363,7 @@ export const CLAN_PRESETS: ClanPreset[] = [
     defaultLeaderName: 'Dara Cadas',
     bannerColor: '#D98A2B',
     traitTitle: 'Penjaga Gua & Tradisi Lisan',
-    traitSummary: '+8 Pengetahuan awal & +1 Pengetahuan tiap musim',
+    traitSummary: '+8 Pengetahuan awal & +1 Pengetahuan tiap hari',
     lore: 'Pewaris seni lukis gua tertua Nusantara yang menjaga ingatan leluhur dan cepat melahirkan inovasi teknologi.',
   },
   {
@@ -1411,7 +1411,7 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
     title: 'Kumpulkan Sumber Daya Alam',
     instruction:
       'Klik petak alam yang ditandai panah emas di peta (seperti Hutan Purba atau Steppe), lalu tekan tombol hijau Kumpulkan di panel kiri bawah.',
-    tip: 'Setiap aksi memakai 1 Tenaga Warga. Saat tenaga dipakai, suasana bergeser dari Pagi menuju Sore, lalu tenaga pulih penuh pada musim berikutnya.',
+    tip: 'Setiap aksi memakai 1 Tenaga Warga. Saat tenaga dipakai, suasana bergeser dari Pagi menuju Sore, lalu tenaga pulih penuh pada hari berikutnya.',
   },
   {
     step: 1,
@@ -1431,10 +1431,10 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
   },
   {
     step: 3,
-    title: 'Masuki Musim Berikutnya',
+    title: 'Masuki Hari Berikutnya',
     instruction:
-      'Klik tombol oranye Lanjut Musim di kanan bawah (atau aktifkan mode Real-Time di bilah bawah agar siklus berjalan otomatis dari Pagi ke Malam).',
-    tip: 'Setiap pergantian musim, hasil panen & bangunan masuk, warga makan, tenaga pulih penuh, dan cuaca bisa berubah.',
+      'Klik tombol oranye Lanjut Hari di kanan bawah kapan pun kamu selesai mengatur kegiatan warga hari ini.',
+    tip: 'Setiap pergantian hari, hasil panen & bangunan masuk, warga makan, tenaga pulih penuh, dan cuaca bisa berubah.',
     highlightDock: 'END_TURN',
   },
   {

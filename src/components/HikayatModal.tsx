@@ -195,7 +195,7 @@ export const HikayatModal: React.FC<HikayatModalProps> = ({
                 </div>
                 {state.story.entries.length === 0 ? (
                   <div className="p-4 bg-[#181E22] border border-[#27313A] rounded-xl text-xs text-slate-400">
-                    Dewan suku belum bersidang. Lanjutkan perjalanan musim demi musim untuk memicu Babak 1 dari hikayat zaman ini.
+                    Dewan suku belum bersidang. Lanjutkan perjalanan hari demi hari untuk memicu Babak 1 dari hikayat zaman ini.
                   </div>
                 ) : (
                   <div className="space-y-2.5">
@@ -212,7 +212,7 @@ export const HikayatModal: React.FC<HikayatModalProps> = ({
                           <span>Babak {entry.actNumber}</span>
                           <span>·</span>
                           <span className="font-mono tabular-nums">
-                            Musim {entry.turn} ({entry.yearLabel})
+                            Hari {entry.turn} ({entry.yearLabel})
                           </span>
                         </div>
                         <div className="text-sm font-bold text-white">{entry.title}</div>

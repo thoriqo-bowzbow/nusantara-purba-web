@@ -3,24 +3,19 @@ import {
   ArrowRight,
   BookOpen,
   Compass,
-  FastForward,
   Hammer,
   HeartHandshake,
-  Pause,
-  Play,
   ShieldAlert,
   Ship,
 } from 'lucide-react';
 import { getDayPhase, hasActiveDock } from '../game/engine';
-import { GameState, TimeMode } from '../game/types';
+import { GameState } from '../game/types';
 
 export type ActivePanel = 'NONE' | 'BUILD' | 'HUNT' | 'TECH' | 'BARTER' | 'VOYAGE' | 'SURVIVAL';
 
 interface ActionDockProps {
   state: GameState;
   dayProgress: number;
-  timeSpeed: 0 | 1 | 2;
-  autoPaused: boolean;
   activePanel: ActivePanel;
   availableTechCount: number;
   availableDoctrineCount: number;
@@ -28,16 +23,12 @@ interface ActionDockProps {
   faunaCount: number;
   tutorialHighlight?: 'BUILD' | 'HUNT' | 'TECH' | 'BARTER' | 'END_TURN';
   onSelectPanel: (panel: ActivePanel) => void;
-  onChangeTimeMode: (mode: TimeMode) => void;
-  onChangeTimeSpeed: (speed: 0 | 1 | 2) => void;
   onEndTurn: () => void;
 }
 
 export const ActionDock: React.FC<ActionDockProps> = ({
   state,
   dayProgress,
-  timeSpeed,
-  autoPaused,
   activePanel,
   availableTechCount,
   availableDoctrineCount,
@@ -45,8 +36,6 @@ export const ActionDock: React.FC<ActionDockProps> = ({
   faunaCount,
   tutorialHighlight,
   onSelectPanel,
-  onChangeTimeMode,
-  onChangeTimeSpeed,
   onEndTurn,
 }) => {
   const toggle = (panel: ActivePanel) => {
@@ -119,124 +108,38 @@ export const ActionDock: React.FC<ActionDockProps> = ({
 
   return (
     <footer className="relative z-20 w-full bg-[#181D21]/96 border-t border-[#2E383F] px-2 sm:px-4 pt-2 pb-safe md:py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-3 mobile-landscape-dock">
-      {/* Real-Time Progress Hairline on Mobile */}
-      {state.timeMode === 'REAL_TIME' && (
-        <div className="md:hidden absolute top-0 left-0 right-0 h-0.5 bg-[#12171B] overflow-hidden">
-          <div
-            className="h-full bg-[#D98A2B] transition-all duration-150"
-            style={{ width: `${Math.round(dayProgress * 100)}%` }}
-          />
-        </div>
-      )}
-
-      {/* Time Mode + Day Controls */}
-      <div className="flex items-center justify-between md:justify-end gap-2 shrink-0 md:order-2">
-        <div
-          className="flex items-center p-0.5 bg-[#12171B] border border-[#2C363E] rounded-md shrink-0"
-          role="group"
-          aria-label="Mode aliran waktu"
-        >
-          <button
-            onClick={() => onChangeTimeMode('TURN_BASED')}
-            className={`px-2.5 min-h-[36px] md:min-h-0 md:py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
-              state.timeMode === 'TURN_BASED'
-                ? 'bg-[#2B353D] text-white'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Per Musim
-          </button>
-          <button
-            onClick={() => onChangeTimeMode('REAL_TIME')}
-            className={`px-2.5 min-h-[36px] md:min-h-0 md:py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
-              state.timeMode === 'REAL_TIME'
-                ? 'bg-[#2B353D] text-[#F5B553]'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Real-Time
-          </button>
+      {/* Daily Cycle Control (Per Hari) */}
+      <div className="flex items-center justify-between md:justify-end gap-2.5 shrink-0 md:order-2">
+        <div className="flex items-center gap-2 text-xs text-slate-300 md:hidden">
+          <span className="font-mono tabular-nums font-semibold text-white">Hari ke-{state.turn}</span>
+          <span aria-hidden="true" className="text-slate-600">·</span>
+          <span className="text-slate-400">{dayInfo.label}</span>
         </div>
 
-        {state.timeMode === 'TURN_BASED' ? (
-          <button
-            onClick={onEndTurn}
-            className={`flex items-center justify-center gap-1.5 px-4 sm:px-5 min-h-[40px] md:py-2.5 text-xs sm:text-sm font-semibold bg-[#D98A2B] hover:bg-[#E59B3E] active:bg-[#C27820] text-[#121619] rounded-md transition-colors shadow-sm whitespace-nowrap shrink-0 cursor-pointer ${
-              tutorialHighlight === 'END_TURN'
-                ? 'ring-2 ring-[#FDE68A] ring-offset-2 ring-offset-[#181D21]'
-                : ''
-            }`}
-          >
-            <span>Lanjut Musim</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        ) : (
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="hidden xl:flex flex-col w-24 gap-1">
-              <div className="flex items-center justify-between text-[10px] text-slate-300">
-                <span>{dayInfo.label}</span>
-                <span className="font-mono tabular-nums text-slate-400">
-                  {timeSpeed === 0 || autoPaused ? 'Jeda' : `${timeSpeed}×`}
-                </span>
-              </div>
-              <div className="h-1.5 w-full bg-[#12171B] rounded-sm overflow-hidden border border-[#2A343B]">
-                <div
-                  className="h-full bg-[#D98A2B] transition-all duration-150"
-                  style={{ width: `${Math.round(dayProgress * 100)}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-0.5 bg-[#14191D] border border-[#2C363E] rounded-md p-0.5">
-              <button
-                onClick={() => onChangeTimeSpeed(timeSpeed === 0 ? 1 : 0)}
-                title={timeSpeed === 0 ? 'Lanjutkan waktu' : 'Jeda waktu'}
-                className={`min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 md:p-1.5 flex items-center justify-center rounded transition-colors cursor-pointer ${
-                  timeSpeed === 0
-                    ? 'bg-[#D98A2B] text-[#121619]'
-                    : 'text-slate-300 hover:bg-[#263038] hover:text-white'
-                }`}
-              >
-                {timeSpeed === 0 ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-              </button>
-              <button
-                onClick={() => onChangeTimeSpeed(1)}
-                title="Kecepatan normal (1×)"
-                className={`min-w-[34px] min-h-[36px] md:min-w-0 md:min-h-0 md:px-2 md:py-1 text-xs font-mono font-semibold rounded transition-colors cursor-pointer ${
-                  timeSpeed === 1
-                    ? 'bg-[#2C3740] text-[#F5B553]'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                1×
-              </button>
-              <button
-                onClick={() => onChangeTimeSpeed(2)}
-                title="Kecepatan cepat (2×)"
-                className={`min-w-[34px] min-h-[36px] md:min-w-0 md:min-h-0 md:px-2 md:py-1 text-xs font-mono font-semibold rounded transition-colors cursor-pointer ${
-                  timeSpeed === 2
-                    ? 'bg-[#2C3740] text-[#F5B553]'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                2×
-              </button>
-            </div>
-
-            <button
-              onClick={onEndTurn}
-              title="Langsung lompat ke musim berikutnya"
-              className={`flex items-center justify-center gap-1.5 px-3 min-h-[40px] md:py-2 text-xs font-semibold bg-[#D98A2B] hover:bg-[#E59B3E] text-[#121619] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                tutorialHighlight === 'END_TURN'
-                  ? 'ring-2 ring-[#FDE68A] ring-offset-2 ring-offset-[#181D21]'
-                  : ''
-              }`}
-            >
-              <FastForward className="w-3.5 h-3.5" />
-              <span>Lanjut</span>
-            </button>
+        <div className="hidden xl:flex flex-col w-28 gap-1">
+          <div className="flex items-center justify-between text-[10px] text-slate-300">
+            <span className="font-mono tabular-nums">Hari {state.turn}</span>
+            <span className="text-slate-400">{dayInfo.label}</span>
           </div>
-        )}
+          <div className="h-1.5 w-full bg-[#12171B] rounded-sm overflow-hidden border border-[#2A343B]">
+            <div
+              className="h-full bg-[#D98A2B] transition-all duration-200"
+              style={{ width: `${Math.round(dayProgress * 100)}%` }}
+            />
+          </div>
+        </div>
+
+        <button
+          onClick={onEndTurn}
+          className={`flex items-center justify-center gap-1.5 px-4 sm:px-5 min-h-[42px] md:py-2.5 text-xs sm:text-sm font-semibold bg-[#D98A2B] hover:bg-[#E59B3E] active:bg-[#C27820] text-[#121619] rounded-md transition-colors shadow-sm whitespace-nowrap shrink-0 cursor-pointer ${
+            tutorialHighlight === 'END_TURN'
+              ? 'ring-2 ring-[#FDE68A] ring-offset-2 ring-offset-[#181D21]'
+              : ''
+          }`}
+        >
+          <span>Lanjut Hari</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
       </div>
 
       {/* Navigation Tabs: 6-Column Thumb Bar on Mobile, Horizontal Row on Desktop */}

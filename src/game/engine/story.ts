@@ -64,7 +64,7 @@ export function buildEpilogCutscene(
   ];
 
   const highlights: string[] = [
-    `Musim terlewati hingga kini: ${state.turn} musim (${formatYear(state.yearNumeric)})`,
+    `Hari terlewati hingga kini: ${state.turn} hari (${formatYear(state.yearNumeric)})`,
     `Puncak populasi: ${state.stats.peakPopulation} jiwa · Bangunan berdiri: ${state.tiles.filter((t) => t.building).length}`,
     `Teknologi dikuasai: ${state.unlockedTechs.length} · Babak Hikayat selesai: ${state.story.completedChapters.length}/15`,
   ];

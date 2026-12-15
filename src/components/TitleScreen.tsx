@@ -2,20 +2,18 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
-  Clock,
   Cloud,
   Flame,
   LogOut,
   Play,
   RefreshCw,
-  Sunrise,
   Trash2,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { CLOUD_SAVE_SLOTS, type CloudSaveRecord, type CloudSaveSlotId } from '../game/cloudSave';
 import { CLAN_MAP, CLAN_PRESETS, ERA_MAP } from '../game/data';
 import { createNewGame, formatYear } from '../game/engine';
-import { ClanId, Difficulty, TimeMode, TribeIdentity } from '../game/types';
+import { ClanId, Difficulty, TribeIdentity } from '../game/types';
 import { ClanEmblem } from './ClanEmblem';
 import { IsometricCanvas } from './IsometricCanvas';
 
@@ -36,7 +34,6 @@ interface TitleScreenProps {
     difficulty: Difficulty,
     identity: TribeIdentity,
     enableTutorial: boolean,
-    timeMode: TimeMode,
     slotId: CloudSaveSlotId
   ) => void;
 }
@@ -56,19 +53,6 @@ const DIFFICULTIES: Array<{ id: Difficulty; label: string; desc: string }> = [
     id: 'REALISTIS',
     label: 'Realistis Purba',
     desc: 'Cadangan tipis & alam purba sangat keras.',
-  },
-];
-
-const TIME_MODES: Array<{ id: TimeMode; label: string; desc: string }> = [
-  {
-    id: 'TURN_BASED',
-    label: 'Mode Per Musim (Santai)',
-    desc: 'Waktu hanya berganti ke musim berikutnya saat kamu klik Lanjut Musim. Bebas berpikir tanpa terburu-buru.',
-  },
-  {
-    id: 'REAL_TIME',
-    label: 'Mode Real-Time (Otomatis)',
-    desc: 'Siklus Pagi → Siang → Sore → Malam berjalan otomatis dengan kontrol Jeda / 1× / 2×.',
   },
 ];
 
@@ -119,7 +103,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   const [tribeName, setTribeName] = useState(CLAN_PRESETS[0].defaultTribeName);
   const [leaderName, setLeaderName] = useState(CLAN_PRESETS[0].defaultLeaderName);
   const [difficulty, setDifficulty] = useState<Difficulty>('BERTAHAN');
-  const [timeMode, setTimeMode] = useState<TimeMode>('TURN_BASED');
   const [enableTutorial, setEnableTutorial] = useState(true);
   const [confirmCloudDeleteSlot, setConfirmCloudDeleteSlot] = useState<CloudSaveSlotId | null>(null);
   const [cloudActionBusy, setCloudActionBusy] = useState(false);
@@ -163,7 +146,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         bannerColor: selectedClan.bannerColor,
       },
       enableTutorial,
-      timeMode,
       activeSlotId
     );
   };
@@ -329,7 +311,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                             {ERA_MAP[rec.era].name}
                           </div>
                           <div className="text-[10px] font-mono text-slate-400 mt-0.5">
-                            Musim {rec.turn} · {formatYear(rec.yearNumeric)} · {rec.population} warga
+                            Hari {rec.turn} · {formatYear(rec.yearNumeric)} · {rec.population} warga
                           </div>
                         </div>
                       </div>
@@ -474,37 +456,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </div>
 
           <div className="space-y-3">
-            <div className="text-xs font-semibold text-slate-200">2. Gaya Waktu, Tantangan & Panduan</div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {TIME_MODES.map((m) => {
-                const active = timeMode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setTimeMode(m.id)}
-                    className={`text-left p-2.5 rounded-lg border transition-colors cursor-pointer flex items-start gap-2.5 ${
-                      active
-                        ? 'bg-[#263037] border-[#D98A2B]'
-                        : 'bg-[#13181B] border-[#29333A] hover:border-[#3E4C56]'
-                    }`}
-                  >
-                    {m.id === 'TURN_BASED' ? (
-                      <Sunrise className={`w-4 h-4 mt-0.5 shrink-0 ${active ? 'text-[#F5B553]' : 'text-slate-400'}`} />
-                    ) : (
-                      <Clock className={`w-4 h-4 mt-0.5 shrink-0 ${active ? 'text-[#F5B553]' : 'text-slate-400'}`} />
-                    )}
-                    <div className="min-w-0">
-                      <div className={`text-xs font-semibold ${active ? 'text-[#F5B553]' : 'text-slate-100'}`}>
-                        {m.label}
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">{m.desc}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <div className="text-xs font-semibold text-slate-200">2. Tantangan & Panduan</div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {DIFFICULTIES.map((d) => {
@@ -549,7 +501,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 <AlertTriangle className="w-3.5 h-3.5 text-[#F5B553] shrink-0" />
                 <span>
                   <strong>{slotLabel(activeSlotId)}</strong> sudah berisi{' '}
-                  <strong>{occupiedActiveSlot.tribeName}</strong> (Musim {occupiedActiveSlot.turn}). Pilih slot kosong di atas jika tidak ingin menimpanya.
+                  <strong>{occupiedActiveSlot.tribeName}</strong> (Hari {occupiedActiveSlot.turn}). Pilih slot kosong di atas jika tidak ingin menimpanya.
                 </span>
               </div>
             )}

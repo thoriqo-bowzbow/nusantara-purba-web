@@ -119,7 +119,7 @@ export function getVictoryProgress(state: GameState): VictoryPathProgress[] {
           detail: `${state.cohesion}%`,
         },
         {
-          label: `Pertahankan ${LUMBUNG_STREAK_TARGET} musim beruntun`,
+          label: `Pertahankan ${LUMBUNG_STREAK_TARGET} hari beruntun`,
           done: lumbungDone,
           detail: `${streak}/${LUMBUNG_STREAK_TARGET}`,
         },

@@ -238,7 +238,7 @@ export const TopHud: React.FC<TopHudProps> = ({
                   {eraInfo.name} · {formatYear(state.yearNumeric)}
                 </div>
                 <div className="text-slate-300 flex items-center gap-1.5 flex-wrap">
-                  <span>Musim ke-{state.turn}</span>
+                  <span>Hari ke-{state.turn}</span>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1">
                     <DayPhaseIcon phase={dayInfo.phase} />
@@ -402,7 +402,7 @@ export const TopHud: React.FC<TopHudProps> = ({
               <div className="flex items-center gap-2 text-xs text-slate-400 whitespace-nowrap">
                 <span className="font-mono tabular-nums text-slate-200">{formatYear(state.yearNumeric)}</span>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono tabular-nums text-slate-200">Musim ke-{state.turn}</span>
+                <span className="font-mono tabular-nums text-slate-200">Hari ke-{state.turn}</span>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1 text-slate-200 font-medium">
                   <DayPhaseIcon phase={dayInfo.phase} />

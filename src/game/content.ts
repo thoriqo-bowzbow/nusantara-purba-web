@@ -59,7 +59,7 @@ export const ARCHAEOLOGY_SITES: ArchaeologySiteDef[] = [
     accentColor: '#E07A5F',
     immediateResources: { pengetahuan: 12 },
     grantsArtifact: 'lukisan_leang',
-    passiveSummary: '+1 Ilmu/musim & membuka artefak Fragmen Cap Tangan Leang',
+    passiveSummary: '+1 Ilmu/hari & membuka artefak Fragmen Cap Tangan Leang',
     preferredBiomes: ['tambang_batu', 'hutan_purba'],
   },
   {
@@ -70,7 +70,7 @@ export const ARCHAEOLOGY_SITES: ArchaeologySiteDef[] = [
       'Gundukan kulit kerang purba setinggi bukit kecil menyimpan resep pengasinan pesisir dan kapak genggam Sumatra yang masih utuh.',
     accentColor: '#38BDF8',
     immediateResources: { panganAwet: 10, garam: 8 },
-    passiveSummary: '-8% pembusukan pangan segar setiap musim',
+    passiveSummary: '-8% pembusukan pangan segar setiap hari',
     preferredBiomes: ['tundra_es', 'padang_rumput', 'pesisir'],
   },
   {
@@ -94,7 +94,7 @@ export const ARCHAEOLOGY_SITES: ArchaeologySiteDef[] = [
     accentColor: '#34D399',
     immediateResources: { herbal: 8 },
     immediateHealth: 15,
-    passiveSummary: '+2 Kesehatan warga setiap musim',
+    passiveSummary: '+2 Kesehatan warga setiap hari',
     preferredBiomes: ['tanah_vulkanik', 'hutan_purba'],
   },
 ];
@@ -112,7 +112,7 @@ export const ARTIFACTS: ArtifactDef[] = [
     sourceLabel: 'Situs Ceruk Lukisan Maros',
     description:
       'Salinan oker merah motif cap tangan dan satwa purba pada lempeng kapur, menjaga ingatan kolektif leluhur.',
-    passiveSummary: '+1 Ilmu & +1 Kohesi setiap musim',
+    passiveSummary: '+1 Ilmu & +1 Kohesi setiap hari',
     accentColor: '#E07A5F',
   },
   {
@@ -145,7 +145,7 @@ export const ARTIFACTS: ArtifactDef[] = [
     sourceLabel: 'Ekspedisi Maluku Purba',
     description:
       'Genderang perunggu bertuah bermotif topeng matahari yang ditabuh dalam upacara pemanggilan hujan monsun.',
-    passiveSummary: '+3 Kohesi sosial setiap musim',
+    passiveSummary: '+3 Kohesi sosial setiap hari',
     accentColor: '#FBBF24',
   },
   {
@@ -167,7 +167,7 @@ export const ARTIFACTS: ArtifactDef[] = [
     sourceLabel: 'Ekspedisi Nusa Tenggara',
     description:
       'Kapak corong perunggu tipis berhias pola geometris halus — bukti puncak keahlian cetak setangkup Nusantara.',
-    passiveSummary: '+2 Kayu/musim dari perkakas halus',
+    passiveSummary: '+2 Kayu/hari dari perkakas halus',
     accentColor: '#34D399',
   },
 ];
@@ -236,7 +236,7 @@ export const DOCTRINES: DoctrineDef[] = [
     description:
       'Pembukaan lahan dengan abu bakaran mendongkrak panen padi gogo secara drastis, namun menguras unsur hara lebih cepat.',
     benefits: ['+35% hasil pangan dari Ladang Padi'],
-    tradeOff: 'Kesuburan ladang non-sungai/vulkanik turun ekstra -4/musim',
+    tradeOff: 'Kesuburan ladang non-sungai/vulkanik turun ekstra -4/hari',
     accentColor: '#F59E0B',
   },
   {
@@ -249,7 +249,7 @@ export const DOCTRINES: DoctrineDef[] = [
       'Saluran air dibagi merata lewat musyawarah warga, menjaga tanah tetap subur serta meredam dampak kemarau panjang.',
     benefits: [
       'Tanah Ladang Padi tidak kehilangan kesuburan',
-      '+3 Kohesi setiap musim',
+      '+3 Kohesi setiap hari',
       'Efisiensi panen saat kemarau minimal 90%',
     ],
     accentColor: '#10B981',
@@ -289,7 +289,7 @@ export const DOCTRINES: DoctrineDef[] = [
     description:
       'Membuka rute dagang lebih padat bagi suku sekutu serta melengkapi perahu cadik dengan juru mudi bintang andal.',
     benefits: [
-      '+1 kuota barter per musim',
+      '+1 kuota barter per hari',
       '-18% risiko badai ekspedisi perahu cadik',
       '+25% hasil muatan ekspedisi maritim',
     ],
@@ -397,7 +397,7 @@ export const VICTORY_META: Record<
     title: 'Kejayaan Lumbung Nusantara',
     subtitle: 'Negeri Makmur Gemah Ripah',
     epilogue:
-      'Lumbung leuit melimpah pangan awet, penduduk tumbuh pesat, dan kohesi adat terjaga kokoh selama lima musim berturut-turut tanpa tergoyahkan badai maupun kemarau.',
+      'Lumbung leuit melimpah pangan awet, penduduk tumbuh pesat, dan kohesi adat terjaga kokoh selama lima hari berturut-turut tanpa tergoyahkan badai maupun kemarau.',
     accentColor: '#34D399',
   },
 };

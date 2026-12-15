@@ -167,7 +167,7 @@ export function renderPrasastiDataUrl(state: GameState): string {
 
   // 6 KPI tiles (3x2 grid)
   const kpis = [
-    { label: 'DURASI KRONIK', value: `${state.turn} Musim` },
+    { label: 'DURASI KRONIK', value: `${state.turn} Hari` },
     { label: 'PUNCAK POPULASI', value: `${state.stats.peakPopulation} Jiwa` },
     { label: 'TEKNOLOGI', value: `${state.unlockedTechs.length}/${TECHNOLOGIES.length}` },
     { label: 'BABAK HIKAYAT', value: `${state.story?.completedChapters?.length ?? 0}/${STORY_CHAPTERS.length}` },
@@ -303,7 +303,7 @@ export function renderPrasastiDataUrl(state: GameState): string {
   const floodLabel = state.sundalandFlooded
     ? 'Pasca Banjir Sundaland'
     : state.floodCountdown !== null
-    ? `Siaga Banjir (${state.floodCountdown} musim)`
+    ? `Siaga Banjir (${state.floodCountdown} hari)`
     : 'Daratan Sundaland Utuh';
   ctx.fillText(
     `${floodLabel}  ·  ${state.stats.buildingsBuilt} bangunan didirikan  ·  ${state.stats.bartersCompleted} barter`,
@@ -332,7 +332,7 @@ export function downloadPrasastiPng(state: GameState): void {
     .replace(/^-|-$/g, '') || 'suku-nusantara';
   const a = document.createElement('a');
   a.href = dataUrl;
-  a.download = `prasasti-${slug}-musim-${state.turn}.png`;
+  a.download = `prasasti-${slug}-hari-${state.turn}.png`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

@@ -113,7 +113,7 @@ export const HuntModal: React.FC<HuntModalProps> = ({
 
             {faunaTiles.length === 0 ? (
               <div className="p-3.5 text-xs text-slate-400 bg-[#151A1D] rounded border border-[#283138]">
-                Belum ada kawanan buruan di wilayah yang sudah dijelajahi. Kirim pramuka ke petak berkabut atau klik Lanjut Musim untuk migrasi fauna baru.
+                Belum ada kawanan buruan di wilayah yang sudah dijelajahi. Kirim pramuka ke petak berkabut atau klik Lanjut Hari untuk migrasi fauna baru.
               </div>
             ) : (
               <div className="flex md:flex-col gap-2 overflow-x-auto md:overflow-visible no-scrollbar pb-1 md:pb-0">

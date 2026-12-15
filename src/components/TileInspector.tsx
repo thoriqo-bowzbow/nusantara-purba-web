@@ -221,7 +221,7 @@ export const TileInspector: React.FC<TileInspectorProps> = ({
               />
             </div>
             <div className="text-[11px] text-slate-400 font-mono tabular-nums">
-              Berdiri sejak Musim ke-{building.builtTurn} ({Math.max(0, state.turn - building.builtTurn)} musim)
+              Berdiri sejak Hari ke-{building.builtTurn} ({Math.max(0, state.turn - building.builtTurn)} hari)
             </div>
           </div>
 
@@ -276,7 +276,7 @@ export const TileInspector: React.FC<TileInspectorProps> = ({
               <div key={k}>
                 <span className="text-slate-400">{RESOURCE_META[k as ResourceKey].shortLabel}: </span>
                 <span className="font-mono tabular-nums text-emerald-300">
-                  +{Math.round((v ?? 0) * lvlMult)}/musim
+                  +{Math.round((v ?? 0) * lvlMult)}/hari
                 </span>
               </div>
             ))}
@@ -284,7 +284,7 @@ export const TileInspector: React.FC<TileInspectorProps> = ({
               <div key={`up-${k}`}>
                 <span className="text-slate-400">Bahan Bakar: </span>
                 <span className="font-mono tabular-nums text-rose-300">
-                  -{v} {RESOURCE_META[k as ResourceKey].shortLabel}/musim
+                  -{v} {RESOURCE_META[k as ResourceKey].shortLabel}/hari
                 </span>
               </div>
             ))}

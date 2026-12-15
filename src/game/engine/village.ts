@@ -101,7 +101,7 @@ export function getPlacementAdjacencyNotes(
     }
   }
   if (buildingType === 'balai_tabib') {
-    notes.push('+3 Kesehatan/musim & sembuhkan 1 luka otomatis');
+    notes.push('+3 Kesehatan/hari & sembuhkan 1 luka otomatis');
     if (neighbors.some((n) => n.biome === 'hutan_purba') || tile.biome === 'hutan_purba') {
       notes.push('+1 Herbal (berbatasan Hutan Purba)');
     }
@@ -132,13 +132,13 @@ export function getPlacementAdjacencyNotes(
     );
   }
   if (buildingType === 'pasar_barter') {
-    notes.push('+1 kuota barter/musim & -8% margin tukar suku');
+    notes.push('+1 kuota barter/hari & -8% margin tukar suku');
   }
   if (buildingType === 'galangan_cadik') {
-    notes.push('+1 slot ekspedisi, -12% risiko badai & -1 musim durasi');
+    notes.push('+1 slot ekspedisi, -12% risiko badai & -1 hari durasi');
   }
   if (buildingType === 'balai_aksara') {
-    notes.push('+10 Pengetahuan/musim & +2 Reputasi tiap diplomasi');
+    notes.push('+10 Pengetahuan/hari & +2 Reputasi tiap diplomasi');
   }
   return notes;
 }
@@ -275,7 +275,7 @@ export function gatherFromTile(
   if (!tile) return { state, error: 'Petak tidak ditemukan.' };
   if (!tile.explored) return { state, error: 'Petak masih tertutup kabut — jelajahi dulu dengan pramuka.' };
   if (tile.building) return { state, error: 'Petak sudah digunakan untuk bangunan.' };
-  if (state.laborAvailable < 1) return { state, error: 'Tenaga warga habis untuk musim ini.' };
+  if (state.laborAvailable < 1) return { state, error: 'Tenaga warga habis untuk hari ini.' };
 
   const meta = BIOME_META[tile.biome];
   if (!meta.gatherAction) return { state, error: 'Tidak ada sumber daya yang dapat dikumpulkan di sini.' };

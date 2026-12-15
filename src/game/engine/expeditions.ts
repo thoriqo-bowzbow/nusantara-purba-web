@@ -112,7 +112,7 @@ export function launchExpedition(
   const nextExpeditions = [...state.activeExpeditions, expedition];
   const nextLaborMax = getEffectiveLaborMax(state.population, state.injuredCount, nextExpeditions);
   const nextLaborAvailable = Math.min(nextLaborMax, Math.max(0, state.laborAvailable - route.crewRequired));
-  const msg = `Perahu cadik bertolak menuju ${route.name} (${route.crewRequired} awak, tiba dalam ${effectiveDuration} musim).`;
+  const msg = `Perahu cadik bertolak menuju ${route.name} (${route.crewRequired} awak, tiba dalam ${effectiveDuration} hari).`;
 
   const log: ChronicleEntry = {
     id: nextId('log'),

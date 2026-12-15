@@ -183,7 +183,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
                   </button>
                 ) : (
                   <span className="text-[11px] text-[#F5B553] font-medium">
-                    Ketuk tombol Lanjut Musim / Mode Waktu di bawah
+                    Ketuk tombol Lanjut Hari di kanan bawah
                   </span>
                 )}
 

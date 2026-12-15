@@ -187,7 +187,7 @@ export function executeBarterDeal(
 
   const maxBarters = getMaxBartersPerTurn(state);
   if (state.bartersThisTurn >= maxBarters) {
-    return { state, error: `Batas barter musim ini tercapai (maks ${maxBarters} transaksi/musim).` };
+    return { state, error: `Batas barter hari ini tercapai (maks ${maxBarters} transaksi/hari).` };
   }
   if (state.laborAvailable < BARTER_LABOR_COST) {
     return { state, error: `Butuh ${BARTER_LABOR_COST} tenaga warga untuk mengirim utusan barter.` };
@@ -239,7 +239,7 @@ export function executeBarterDeal(
   const bonusText =
     evalResult.grantsCulturalBonus
       ? ` (+${evalResult.repGain} Reputasi, +${evalResult.knowledgeGain} Pengetahuan)`
-      : ' (tanpa bonus ilmu/rep tambahan musim ini)';
+      : ' (tanpa bonus ilmu/rep tambahan hari ini)';
 
   const newChronicle: ChronicleEntry[] = [
     {
@@ -360,7 +360,7 @@ export function sendDiplomacyGift(
   const tribe = state.tribes.find((t) => t.id === tribeId);
   if (!tribe) return { state, error: 'Suku tidak ditemukan.' };
   if (state.giftedTribeIdsThisTurn.includes(tribeId)) {
-    return { state, error: `Kamu sudah mengirim bingkisan ke ${tribe.name} musim ini.` };
+    return { state, error: `Kamu sudah mengirim bingkisan ke ${tribe.name} hari ini.` };
   }
   const amount = getGiftAmount(resourceKey);
   if (state.resources[resourceKey] < amount) {

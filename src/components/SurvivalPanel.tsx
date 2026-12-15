@@ -100,7 +100,7 @@ export const SurvivalPanel: React.FC<SurvivalPanelProps> = ({
                   <Waves className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
                   <span>
                     <strong className="text-sky-200">Banjir Besar Sundaland aktif:</strong> tersisa{' '}
-                    <span className="font-mono font-bold">{state.floodCountdown} musim</span> (Gelombang{' '}
+                    <span className="font-mono font-bold">{state.floodCountdown} hari</span> (Gelombang{' '}
                     {state.floodStage}/3). Aktifkan overlay <strong>Banjir</strong> di peta untuk memeriksa
                     bangunan yang berdiri di dataran rawan tenggelam.
                   </span>
@@ -112,7 +112,7 @@ export const SurvivalPanel: React.FC<SurvivalPanelProps> = ({
                   <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                   <span>
                     {projection.inactiveWoodBuildings} bangunan berbahan bakar kayu akan berhenti
-                    beroperasi musim depan karena kayu tidak mencukupi. Tebang hutan atau dirikan
+                    beroperasi hari esok karena kayu tidak mencukupi. Tebang hutan atau dirikan
                     Kemah Penebang &amp; Bambu.
                   </span>
                 </div>
@@ -130,9 +130,9 @@ export const SurvivalPanel: React.FC<SurvivalPanelProps> = ({
                     </span>
                   </div>
                   <div className="text-xs text-slate-300 space-y-1 font-mono tabular-nums">
-                    <div>Pangan Segar: {state.resources.panganSegar} (basi -{projection.foodSpoilage}/musim)</div>
+                    <div>Pangan Segar: {state.resources.panganSegar} (basi -{projection.foodSpoilage}/hari)</div>
                     <div>Pangan Awet: {state.resources.panganAwet} (tahan lama)</div>
-                    <div>Konsumsi: -{projection.foodConsumption}/musim · Produksi: +{projection.foodGain}/musim</div>
+                    <div>Konsumsi: -{projection.foodConsumption}/hari · Produksi: +{projection.foodGain}/hari</div>
                     <div>Kapasitas Gudang: {projection.storageCapacity} / komoditas</div>
                   </div>
                   <p className="text-[11px] text-slate-400 pt-1">
@@ -154,7 +154,7 @@ export const SurvivalPanel: React.FC<SurvivalPanelProps> = ({
                     <div>
                       Neraca Kayu:{' '}
                       <span className={projection.woodNet >= 0 ? 'text-emerald-300' : 'text-amber-300'}>
-                        {projection.woodNet > 0 ? `+${projection.woodNet}` : projection.woodNet}/musim
+                        {projection.woodNet > 0 ? `+${projection.woodNet}` : projection.woodNet}/hari
                       </span>
                     </div>
                   </div>
@@ -263,7 +263,7 @@ export const SurvivalPanel: React.FC<SurvivalPanelProps> = ({
                           </div>
                           {net !== 0 && (
                             <div className={`text-[11px] ${net > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {net > 0 ? `+${net}` : net}/musim
+                              {net > 0 ? `+${net}` : net}/hari
                             </div>
                           )}
                         </div>
@@ -387,7 +387,7 @@ export const SurvivalPanel: React.FC<SurvivalPanelProps> = ({
                   <ScrollText className="w-4 h-4 text-[#D98A2B] shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
                     <div className="text-[11px] text-slate-400 font-mono tabular-nums">
-                      Musim ke-{entry.turn} · {entry.yearLabel} · {entry.category}
+                      Hari ke-{entry.turn} · {entry.yearLabel} · {entry.category}
                     </div>
                     <p className="text-slate-200 leading-relaxed">{entry.text}</p>
                   </div>

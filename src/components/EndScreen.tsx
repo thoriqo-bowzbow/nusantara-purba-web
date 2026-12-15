@@ -72,8 +72,8 @@ export const EndScreen: React.FC<EndScreenProps> = ({
             <div className="text-slate-100 font-semibold mt-0.5">{ERA_MAP[state.era].name}</div>
           </div>
           <div>
-            <div className="text-slate-400 font-sans">Total Musim</div>
-            <div className="text-slate-100 font-semibold mt-0.5">{state.turn} musim</div>
+            <div className="text-slate-400 font-sans">Total Hari</div>
+            <div className="text-slate-100 font-semibold mt-0.5">{state.turn} hari</div>
           </div>
           <div>
             <div className="text-slate-400 font-sans">Puncak Populasi</div>

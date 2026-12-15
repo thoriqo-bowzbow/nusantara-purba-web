@@ -537,7 +537,7 @@ export function resolveTurn(state: GameState): {
       yearLabel: formatYear(state.yearNumeric),
       era: state.era,
       category: 'DESA',
-      text: `Kehabisan kayu bakar! ${sim.inactiveNames.join(', ')} terhenti sementara musim ini.`,
+      text: `Kehabisan kayu bakar! ${sim.inactiveNames.join(', ')} terhenti sementara hari ini.`,
     });
   }
 
@@ -911,7 +911,7 @@ export function resolveTurn(state: GameState): {
         yearLabel: formatYear(nextYear),
         era: state.era,
         category: 'CUACA',
-        text: `Gelombang Pasang I Sundaland menerjang tepian luar (${wave.floodedTiles} petak tenggelam${wave.floodedBuildings > 0 ? `, ${wave.floodedBuildings} struktur hanyut` : ''}). Sisa 3 musim sebelum puncak banjir!`,
+        text: `Gelombang Pasang I Sundaland menerjang tepian luar (${wave.floodedTiles} petak tenggelam${wave.floodedBuildings > 0 ? `, ${wave.floodedBuildings} struktur hanyut` : ''}). Sisa 3 hari sebelum puncak banjir!`,
       });
     } else if (nextFloodCountdown === 1 && nextFloodStage < 2) {
       const wave = applySundalandFloodWave(finalTiles, 2);
@@ -923,7 +923,7 @@ export function resolveTurn(state: GameState): {
         yearLabel: formatYear(nextYear),
         era: state.era,
         category: 'CUACA',
-        text: `Gelombang Pasang II merendam dataran rendah lingkar dalam (${wave.floodedTiles} petak tenggelam${wave.floodedBuildings > 0 ? `, ${wave.floodedBuildings} struktur hanyut` : ''}). Tundra tepi mulai mencair — sisa 1 musim!`,
+        text: `Gelombang Pasang II merendam dataran rendah lingkar dalam (${wave.floodedTiles} petak tenggelam${wave.floodedBuildings > 0 ? `, ${wave.floodedBuildings} struktur hanyut` : ''}). Tundra tepi mulai mencair — sisa 1 hari!`,
       });
     } else if (nextFloodCountdown === 0) {
       const wave = applySundalandFloodWave(finalTiles, 3);

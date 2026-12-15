@@ -64,7 +64,6 @@ import {
   GameState,
   HuntTactic,
   MapOverlayMode,
-  TimeMode,
   TradeableResourceKey,
   TribeIdentity,
   WorkerTask,
@@ -104,9 +103,7 @@ export default function App() {
   const [workerTask, setWorkerTask] = useState<WorkerTask | null>(null);
   const [saveFlash, setSaveFlash] = useState(false);
   const [dayProgress, setDayProgress] = useState(0.08);
-  const [timeSpeed, setTimeSpeed] = useState<0 | 1 | 2>(1);
   const dayProgressRef = useRef(0.08);
-  const endTurnRef = useRef<(isAutoTick?: boolean) => void>(() => {});
 
   const [lastHuntReport, setLastHuntReport] = useState<{
     success: boolean;
@@ -273,11 +270,10 @@ export default function App() {
     difficulty: Difficulty,
     identity: TribeIdentity,
     enableTutorial: boolean,
-    timeMode: TimeMode,
     slotId: CloudSaveSlotId = activeSlotId
   ) => {
     soundFX.eraAdvance();
-    const fresh = createNewGame(difficulty, identity, enableTutorial, timeMode);
+    const fresh = createNewGame(difficulty, identity, enableTutorial, 'TURN_BASED');
     setActiveSlotId(slotId);
     setGameState(fresh);
     if (user) {
@@ -285,7 +281,6 @@ export default function App() {
     }
     dayProgressRef.current = 0.08;
     setDayProgress(0.08);
-    setTimeSpeed(1);
     setActivePanel('NONE');
     setHikayatTab(null);
     setSelectedTile(null);
@@ -300,12 +295,15 @@ export default function App() {
 
   const handleLoadCloudSave = (record: CloudSaveRecord) => {
     soundFX.eraAdvance();
+    const normalized: GameState =
+      record.state.timeMode === 'TURN_BASED'
+        ? record.state
+        : { ...record.state, timeMode: 'TURN_BASED' };
     setActiveSlotId(record.slotId);
-    markSlotSynced(record.slotId, record.state);
-    setGameState(record.state);
+    markSlotSynced(record.slotId, normalized);
+    setGameState(normalized);
     dayProgressRef.current = 0.08;
     setDayProgress(0.08);
-    setTimeSpeed(1);
     setOverlayMode('NONE');
     setWorkerTask(null);
     setVoyageBanner(null);
@@ -313,28 +311,6 @@ export default function App() {
     setHikayatTab(null);
     setSelectedTile(null);
     setPlacingBuilding(null);
-  };
-
-  const handleChangeTimeMode = (mode: TimeMode) => {
-    if (!gameState || gameState.timeMode === mode) return;
-    soundFX.click();
-    const next: GameState = { ...gameState, timeMode: mode };
-    setGameState(next);
-    if (mode === 'REAL_TIME') {
-      setTimeSpeed(1);
-      showToast('Mode Real-Time aktif: waktu Pagi–Malam berjalan otomatis.', 'INFO');
-    } else {
-      const spentRatio = 1 - next.laborAvailable / Math.max(1, next.laborMax);
-      const mapped = Math.min(0.86, Math.max(0.08, 0.08 + spentRatio * 0.78));
-      dayProgressRef.current = mapped;
-      setDayProgress(mapped);
-      showToast('Mode Per Musim aktif: klik Lanjut Musim kapan saja siap.', 'INFO');
-    }
-  };
-
-  const handleChangeTimeSpeed = (speed: 0 | 1 | 2) => {
-    soundFX.click();
-    setTimeSpeed(speed);
   };
 
   const handleSave = () => {
@@ -555,7 +531,7 @@ export default function App() {
     const updated = advanceTutorialIf(
       res.state,
       2,
-      'Langkah 3 selesai! Ekspedisi perburuan dijalankan. Sekarang coba lanjut ke musim berikutnya.'
+      'Langkah 3 selesai! Ekspedisi perburuan dijalankan. Sekarang coba lanjut ke hari berikutnya.'
     );
     setGameState(updated);
     setLastHuntReport(res.result);
@@ -583,7 +559,7 @@ export default function App() {
     );
     setGameState(updated);
     if (res.state.era === 'MESOLITIKUM' && gameState.era !== 'MESOLITIKUM') {
-      showToast('Peringatan! Banjir Besar Sundaland dimulai — pantau zona rawan dalam 5 musim.', 'INFO');
+      showToast('Peringatan! Banjir Besar Sundaland dimulai — pantau zona rawan dalam 5 hari.', 'INFO');
     }
   };
 
@@ -682,102 +658,58 @@ export default function App() {
     setHealMessage(res.message);
   };
 
-  const handleEndTurn = useCallback(
-    (isAutoTick = false) => {
-      if (!gameState) return;
-      soundFX.endTurn();
-      if (!isAutoTick) {
-        setPlacingBuilding(null);
-        setActivePanel('NONE');
-      }
-      const res = resolveTurn(gameState);
-      const updated = advanceTutorialIf(
-        res.state,
-        3,
-        'Langkah 4 selesai! Musim baru dimulai dan tenaga pulih. Sekarang teliti teknologi pertama.'
+  const handleEndTurn = useCallback(() => {
+    if (!gameState) return;
+    soundFX.endTurn();
+    setPlacingBuilding(null);
+    setActivePanel('NONE');
+    const res = resolveTurn(gameState);
+    const updated = advanceTutorialIf(
+      res.state,
+      3,
+      'Langkah 4 selesai! Hari baru dimulai dan tenaga pulih. Sekarang teliti teknologi pertama.'
+    );
+    dayProgressRef.current = 0.08;
+    setDayProgress(0.08);
+    setGameState(updated);
+    if (res.feedbacks.length > 0) {
+      pushFeedback(res.feedbacks);
+    }
+    if (
+      updated.floodCountdown !== null &&
+      updated.floodCountdown > 0 &&
+      updated.floodCountdown <= 3 &&
+      !updated.sundalandFlooded
+    ) {
+      soundFX.floodWarning();
+    }
+    if (res.expeditionReports.length > 0) {
+      const first = res.expeditionReports[0];
+      const suffix =
+        res.expeditionReports.length > 1
+          ? ` (+${res.expeditionReports.length - 1} armada lainnya)`
+          : '';
+      showToast(
+        `${first.summary}${suffix}`,
+        first.outcome === 'BADAI' ? 'ERROR' : 'SUCCESS'
       );
-      dayProgressRef.current = isAutoTick ? 0.04 : 0.08;
-      setDayProgress(dayProgressRef.current);
-      setGameState(updated);
-      if (res.feedbacks.length > 0) {
-        pushFeedback(res.feedbacks);
-      }
-      if (
-        updated.floodCountdown !== null &&
-        updated.floodCountdown > 0 &&
-        updated.floodCountdown <= 3 &&
-        !updated.sundalandFlooded
-      ) {
-        soundFX.floodWarning();
-      }
-      if (res.expeditionReports.length > 0) {
-        const first = res.expeditionReports[0];
-        const suffix =
-          res.expeditionReports.length > 1
-            ? ` (+${res.expeditionReports.length - 1} armada lainnya)`
-            : '';
-        showToast(
-          `${first.summary}${suffix}`,
-          first.outcome === 'BADAI' ? 'ERROR' : 'SUCCESS'
-        );
-      }
-      if (updated.story?.activeChapterId && updated.story.activeChapterId !== gameState.story?.activeChapterId) {
-        soundFX.storyChime();
-      }
-      if (updated.phase === 'VICTORY' && gameState.phase !== 'VICTORY') {
-        soundFX.eraAdvance();
-      }
-    },
-    [advanceTutorialIf, gameState, pushFeedback, showToast]
-  );
+    }
+    if (updated.story?.activeChapterId && updated.story.activeChapterId !== gameState.story?.activeChapterId) {
+      soundFX.storyChime();
+    }
+    if (updated.phase === 'VICTORY' && gameState.phase !== 'VICTORY') {
+      soundFX.eraAdvance();
+    }
+  }, [advanceTutorialIf, gameState, pushFeedback, showToast]);
 
+  // Siklus Per Hari: petakan sisa tenaga harian ke Pagi (0.08) -> Siang -> Sore -> Malam (0.86)
   useEffect(() => {
-    endTurnRef.current = handleEndTurn;
-  }, [handleEndTurn]);
-
-  const autoPaused = Boolean(
-    activePanel !== 'NONE' ||
-      hikayatTab !== null ||
-      gameState?.story?.pendingCutscene ||
-      gameState?.story?.activeChapterId ||
-      gameState?.activeEvent ||
-      gameState?.phase !== 'PLAYING'
-  );
-
-  // Mode Per Hari: map remaining daily labor to Pagi (0.08) -> Siang -> Sore -> Malam (0.86)
-  useEffect(() => {
-    if (!gameState || gameState.timeMode !== 'TURN_BASED') return;
+    if (!gameState) return;
     const spentRatio = 1 - gameState.laborAvailable / Math.max(1, gameState.laborMax);
     const mapped = Math.min(0.86, Math.max(0.08, 0.08 + spentRatio * 0.78));
     dayProgressRef.current = mapped;
     setDayProgress(mapped);
-  }, [gameState?.timeMode, gameState?.laborAvailable, gameState?.laborMax, gameState?.turn]);
-
-  // Mode Real-Time: continuously advance Pagi -> Siang -> Sore -> Malam and resolve day at midnight
-  useEffect(() => {
-    if (
-      !gameState ||
-      gameState.phase !== 'PLAYING' ||
-      gameState.timeMode !== 'REAL_TIME' ||
-      autoPaused ||
-      timeSpeed === 0
-    ) {
-      return;
-    }
-    const timer = window.setInterval(() => {
-      // ~18s per full day at 1x, ~9s at 2x
-      const next = dayProgressRef.current + (0.1 / 18) * timeSpeed;
-      if (next >= 1) {
-        dayProgressRef.current = 0.04;
-        setDayProgress(0.04);
-        endTurnRef.current(true);
-      } else {
-        dayProgressRef.current = next;
-        setDayProgress(next);
-      }
-    }, 100);
-    return () => window.clearInterval(timer);
-  }, [gameState?.phase, gameState?.timeMode, autoPaused, timeSpeed]);
+  }, [gameState?.laborAvailable, gameState?.laborMax, gameState?.turn]);
 
   const handleResolveEvent = (optionId: string) => {
     if (!gameState) return;
@@ -908,7 +840,7 @@ export default function App() {
                     <div className="font-semibold text-sky-100">
                       Banjir Besar Sundaland ·{' '}
                       <span className="font-mono text-[#F5B553]">
-                        {gameState.floodCountdown} musim tersisa
+                        {gameState.floodCountdown} hari tersisa
                       </span>
                     </div>
                     <div className="text-[11px] text-sky-200/85">
@@ -998,8 +930,6 @@ export default function App() {
       <ActionDock
         state={gameState}
         dayProgress={dayProgress}
-        timeSpeed={timeSpeed}
-        autoPaused={autoPaused}
         activePanel={activePanel}
         availableTechCount={availableTechCount}
         availableDoctrineCount={availableDoctrineCount}
@@ -1007,9 +937,7 @@ export default function App() {
         faunaCount={faunaCount}
         tutorialHighlight={tutorialDockHighlight}
         onSelectPanel={handleSelectPanel}
-        onEndTurn={() => handleEndTurn(false)}
-        onChangeTimeMode={handleChangeTimeMode}
-        onChangeTimeSpeed={handleChangeTimeSpeed}
+        onEndTurn={handleEndTurn}
       />
 
       {/* Focused Management Modals */}
@@ -1100,7 +1028,7 @@ export default function App() {
         <EndScreen
           state={gameState}
           onContinueEndless={handleContinueEndless}
-          onRestart={() => handleStartNew(gameState.difficulty, gameState.identity, false, gameState.timeMode)}
+          onRestart={() => handleStartNew(gameState.difficulty, gameState.identity, false)}
         />
       )}
     </div>

@@ -173,7 +173,7 @@ export const VoyageModal: React.FC<VoyageModalProps> = ({
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-semibold text-sky-100">{route.name}</span>
                             <span className="font-mono tabular-nums text-xs text-[#F5B553] font-semibold">
-                              Tiba {exp.turnsRemaining} musim lagi
+                              Tiba {exp.turnsRemaining} hari lagi
                             </span>
                           </div>
                           <div className="h-1.5 w-full bg-[#0E151B] rounded-full overflow-hidden">
@@ -184,7 +184,7 @@ export const VoyageModal: React.FC<VoyageModalProps> = ({
                           </div>
                           <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono tabular-nums">
                             <span>Awak: {exp.crew} warga</span>
-                            <span>Berangkat Musim ke-{exp.launchedTurn}</span>
+                            <span>Berangkat Hari ke-{exp.launchedTurn}</span>
                           </div>
                         </div>
                       );
@@ -245,7 +245,7 @@ export const VoyageModal: React.FC<VoyageModalProps> = ({
                             </div>
                             <div className="flex items-center gap-1.5 text-slate-200">
                               <Clock className="w-3.5 h-3.5 text-sky-400" />
-                              <span>{route.durationTurns} musim pulang</span>
+                              <span>{route.durationTurns} hari pulang</span>
                             </div>
                             <div className="col-span-2 text-rose-300/90">
                               Bekal: {formatResourceList(route.cost)}
