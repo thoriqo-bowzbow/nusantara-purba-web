@@ -9,6 +9,7 @@ import {
   researchTech,
   resolveTurn,
   START_CENTER,
+  validateAndHydrateGameState,
 } from '../engine';
 
 describe('world fog, Sundaland flood & tech progression', () => {
@@ -125,5 +126,24 @@ describe('world fog, Sundaland flood & tech progression', () => {
     const res = researchTech(state, 'aksara_yupa');
     expect(res.error).toBeUndefined();
     expect(res.state.tribes.map((t) => t.reputation)).toEqual(repsBefore);
+  });
+
+  it('tracks newlyUnlockedBuildings when researching tech and preserves them across save hydration', () => {
+    const state = createNewGame('BERTAHAN');
+    state.resources.pengetahuan = 200;
+    expect(state.newlyUnlockedBuildings).toEqual([]);
+
+    const res = researchTech(state, 'kapak_perimbas');
+    expect(res.error).toBeUndefined();
+    expect(res.unlockedBuildings).toContain('kemah_penebang');
+    expect(res.state.newlyUnlockedBuildings).toContain('kemah_penebang');
+
+    const hydrated = validateAndHydrateGameState({
+      ...res.state,
+      tutorialStep: 7,
+    });
+    expect(hydrated).not.toBeNull();
+    expect(hydrated?.newlyUnlockedBuildings).toContain('kemah_penebang');
+    expect(hydrated?.tutorialStep).toBe(7);
   });
 });

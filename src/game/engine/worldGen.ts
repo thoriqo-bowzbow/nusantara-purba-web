@@ -2,7 +2,7 @@
 // archaeology site seeding, new-game factory with Long Story Prolog, and phased flood waves.
 
 import { ARCHAEOLOGY_SITES } from '../content';
-import { CLAN_MAP, createInitialTribes, DEFAULT_IDENTITY } from '../data';
+import { CLAN_MAP, createInitialTribes, DEFAULT_IDENTITY, TUTORIAL_STEPS } from '../data';
 import type {
   ActiveEvent,
   BiomeType,
@@ -341,7 +341,7 @@ export function createNewGame(
     difficulty,
     timeMode,
     identity: cleanIdentity,
-    tutorialStep: enableTutorial ? 0 : 6,
+    tutorialStep: enableTutorial ? 0 : TUTORIAL_STEPS.length,
     tutorialDismissed: !enableTutorial,
     turn: 1,
     yearNumeric: -18500,
@@ -367,6 +367,7 @@ export function createNewGame(
     gridSize: GRID_SIZE,
     tiles,
     unlockedTechs: ['api_purba'],
+    newlyUnlockedBuildings: [],
     tribes,
     chronicle: [
       {

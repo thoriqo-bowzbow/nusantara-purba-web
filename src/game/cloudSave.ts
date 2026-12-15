@@ -1,6 +1,6 @@
 // Firebase Auth & Firestore persistent Cloud Save service for Nusantara Purba.
 
-import { signInWithPopup, signOut, type User } from 'firebase/auth';
+import { browserPopupRedirectResolver, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -32,7 +32,7 @@ export { CLOUD_SAVE_SLOTS, computeCloudSaveSignature, isValidCloudSlotId } from 
 export type { CloudSaveRecord, CloudSaveSlotId } from './cloudSavePayload';
 
 export async function signInWithGoogleAccount(): Promise<User> {
-  const credential = await signInWithPopup(auth, googleProvider);
+  const credential = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
   return credential.user;
 }
 
@@ -201,7 +201,27 @@ export async function saveGameToCloud(
     try {
       await setDoc(saveRef, createPayload);
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, savePath);
+      // Fallback if slot document already exists remotely (e.g. another tab or undeleted slot)
+      let recovered = false;
+      try {
+        const snap = await getDoc(saveRef);
+        if (snap.exists()) {
+          const updatePayload = buildCloudSaveWritePayload(
+            user.uid,
+            slotId,
+            state,
+            'update',
+            serverTimestamp()
+          );
+          await updateDoc(saveRef, updatePayload);
+          recovered = true;
+        }
+      } catch {
+        // Fall through to report original error below
+      }
+      if (!recovered) {
+        handleFirestoreError(error, OperationType.CREATE, savePath);
+      }
     }
   }
 

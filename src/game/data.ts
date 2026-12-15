@@ -599,7 +599,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     storageBonus: 25,
     spoilageReduction: 0,
     production: { garam: 4, panganAwet: 3, pengetahuan: 3 },
-    adjacencyTip: 'Hanya dibangun di Pesisir. Memangkas selisih margin barter semua suku (-10%).',
+    adjacencyTip: 'Hanya dibangun di Pesisir. Menampung +2 armada pelayaran bersamaan per dermaga & memangkas margin barter (-10%).',
   },
   {
     type: 'pasar_barter',
@@ -637,7 +637,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     storageBonus: 20,
     spoilageReduction: 0,
     production: { kayu: 2, pengetahuan: 3 },
-    adjacencyTip: 'Hanya di Pesisir. +1 slot ekspedisi bersamaan, -12% risiko badai laut & -1 hari durasi pelayaran.',
+    adjacencyTip: 'Hanya di Pesisir. Menambah +2 armada pelayaran bersamaan, -12% risiko badai laut & -1 hari durasi pelayaran.',
   },
   {
     type: 'benteng_kayu',
@@ -1408,49 +1408,111 @@ export const DEFAULT_IDENTITY: TribeIdentity = {
 export const TUTORIAL_STEPS: TutorialStepDef[] = [
   {
     step: 0,
+    category: 'Dasar & Tenaga',
     title: 'Kumpulkan Sumber Daya Alam',
+    summary: 'Pilih petak alam bertanda panah emas, lalu tekan Kumpulkan.',
     instruction:
-      'Klik petak alam yang ditandai panah emas di peta (seperti Hutan Purba atau Steppe), lalu tekan tombol hijau Kumpulkan di panel kiri bawah.',
-    tip: 'Setiap aksi memakai 1 Tenaga Warga. Saat tenaga dipakai, suasana bergeser dari Pagi menuju Sore, lalu tenaga pulih penuh pada hari berikutnya.',
+      'Klik petak alam yang ditandai panah emas di peta (Hutan Purba atau Steppe Dingin), lalu tekan tombol hijau Kumpulkan pada panel petak di kiri bawah.',
+    details: [
+      'Setiap aksi memakai 1 Tenaga Harian. Semakin banyak tenaga dipakai, waktu hari bergerak dari Pagi → Siang → Sore → Malam.',
+      'Warga desa akan benar-benar berjalan ke petak tujuan membawa perkakas kerja lalu membawa hasilnya pulang ke desa.',
+    ],
+    tip: 'Pantau angka Pangan di bilah atas—warna merah menandakan stok atau produksi harian belum mencukupi kebutuhan warga.',
   },
   {
     step: 1,
-    title: 'Bangun Hunian Pertama',
+    category: 'Bangunan & Sinergi',
+    title: 'Bangun Hunian & Bonus Kedekatan',
+    summary: 'Buka Bangun, pilih Abris & Pondok Kulit, lalu taruh dekat Api Unggun.',
     instruction:
-      'Klik tombol Bangun di bilah bawah, pilih Abris & Pondok Kulit, lalu tempatkan di petak hijau di sebelah Api Unggun.',
-    tip: 'Hunian di sebelah Api Unggun mendapat bonus kehangatan dan memancarkan cahaya hangat saat malam tiba.',
+      'Tekan tombol Bangun di bilah bawah, pilih Abris & Pondok Kulit, lalu tempatkan pada petak berkilau emas atau hijau di sekitar Api Unggun.',
+    details: [
+      'Petak emas menandakan Bonus Kedekatan (misalnya hunian di samping Api Unggun lebih hangat, ladang di tepi Sungai lebih subur).',
+      'Ada 24 jenis bangunan lintas 5 zaman yang dapat ditingkatkan hingga Lv. III dan otomatis diperbaiki tukang dengan perancah bila rusak.',
+    ],
+    tip: 'Saat Malam atau Badai tiba, warga pulang masuk ke dalam huniannya untuk berlindung dan menjaga kehangatan.',
     highlightDock: 'BUILD',
   },
   {
     step: 2,
-    title: 'Lakukan Perburuan Fauna Purba',
+    category: 'Peta 24×24 & Zona',
+    title: 'Jelajahi Kabut & Pahami Zona Peta',
+    summary: 'Klik petak berkabut di tepi wilayah terbuka lalu kirim Pramuka.',
     instruction:
-      'Klik menu Perburuan di bilah bawah (atau klik kawanan Rusa yang ditandai di peta), pilih jumlah pemburu & taktik, lalu klik Berangkat Berburu.',
-    tip: 'Berburu menghasilkan Pangan Segar, Kulit untuk kehangatan, serta Pengetahuan baru.',
-    highlightDock: 'HUNT',
+      'Klik salah satu petak gelap berkabut yang menempel dengan wilayah terbuka, lalu tekan Kirim Pramuka (1 Tenaga) untuk memetakan wilayah baru.',
+    details: [
+      'Peta 24×24 terbagi ke 6 zona nyata: Laut & Pesisir, Sungai, Ladang Subur, Inti Permukiman, Hutan Buruan, dan Pegunungan Tambang.',
+      'Pakai Minimap di kanan atas untuk berpindah cepat dan tombol Overlay (Zona / Banjir / Hangat / Kesuburan) di kanan bawah.',
+    ],
+    tip: 'Membuka kabut memberi poin Pengetahuan sekaligus menemukan Situs Arkeologi purba berhadiah sumber daya dan artefak.',
   },
   {
     step: 3,
-    title: 'Masuki Hari Berikutnya',
+    category: 'Pangan & Perburuan',
+    title: 'Berburu Fauna Purba Nusantara',
+    summary: 'Buka Perburuan atau klik kawanan Rusa di peta, lalu berangkatkan pemburu.',
     instruction:
-      'Klik tombol oranye Lanjut Hari di kanan bawah kapan pun kamu selesai mengatur kegiatan warga hari ini.',
-    tip: 'Setiap pergantian hari, hasil panen & bangunan masuk, warga makan, tenaga pulih penuh, dan cuaca bisa berubah.',
-    highlightDock: 'END_TURN',
+      'Tekan menu Perburuan di bilah bawah (atau klik kawanan Rusa di peta), tentukan jumlah pemburu & taktik, lalu klik Berangkat Berburu.',
+    details: [
+      'Rusa dan Banteng aman untuk memenuhi Pangan Segar dan Kulit, sementara predator bertanda lingkar merah berisiko melukai pemburu.',
+      'Jika ada warga terluka, obati lewat menu Desa & Kronik menggunakan stok Herbal.',
+    ],
+    tip: 'Segera bangun Tempat Pengasapan agar Pangan Segar diubah menjadi Pangan Awet yang tahan lama dan tidak cepat basi.',
+    highlightDock: 'HUNT',
   },
   {
     step: 4,
-    title: 'Teliti Teknologi Arkeologi',
+    category: 'Siklus Per Hari',
+    title: 'Lanjut ke Hari Berikutnya',
+    summary: 'Tekan tombol oranye Lanjut Hari di sudut kanan bawah.',
     instruction:
-      'Buka menu Teknologi di bilah bawah lalu teliti Kapak Perimbas (Chopper) menggunakan poin Pengetahuan.',
-    tip: 'Teknologi membuka senjata lebih kuat, bangunan era baru, hingga transisi ke Era Mesolitikum & Kedatuan.',
-    highlightDock: 'TECH',
+      'Setelah selesai mengatur kegiatan warga hari ini, tekan tombol oranye Lanjut Hari di kanan bawah untuk memasuki hari berikutnya.',
+    details: [
+      'Di pergantian hari: produksi bangunan masuk, warga mengonsumsi pangan, tenaga pulih penuh, dan cuaca berganti sesuai Prakiraan di bilah atas.',
+      'Peristiwa sejarah serta sidang Dewan Tokoh akan muncul bertahap mengikuti perkembangan hari dan peradaban sukumu.',
+    ],
+    tip: 'Selalu cek Prakiraan Cuaca di bilah atas—siapkan stok Kayu cukup sebelum Kabut Beku atau Badai Es melanda.',
+    highlightDock: 'END_TURN',
   },
   {
     step: 5,
-    title: 'Jalin Barter Antar Suku',
+    category: 'Ilmu & Adat',
+    title: 'Teliti Teknologi & Pilih Tradisi',
+    summary: 'Buka Ilmu & Adat di bilah bawah lalu teliti teknologi pertamamu.',
     instruction:
-      'Buka Barter Suku di bilah bawah, pilih salah satu suku tetangga, lalu tukarkan komoditas atau kirim bingkisan diplomasi.',
-    tip: 'Setiap suku punya kelangkaan berbeda—tukar barang yang mereka cari agar mendapat nilai tukar tinggi.',
+      'Tekan tombol Ilmu & Adat di bilah bawah, lalu teliti Kapak Perimbas (Chopper) atau teknologi lain yang sudah memenuhi syarat Pengetahuan.',
+    details: [
+      'Tersedia 28 teknologi lintas 5 zaman yang membuka bangunan baru, jembatan sungai, pertanian padi, hingga metalurgi perunggu.',
+      'Di tab Tradisi & Adat dalam menu yang sama, kamu dapat menetapkan doktrin budaya permanen bagi sukumu.',
+    ],
+    tip: 'Bangun Gua Lukis atau Balai Musyawarah untuk mempercepat perolehan poin Pengetahuan setiap hari.',
+    highlightDock: 'TECH',
+  },
+  {
+    step: 6,
+    category: 'Hikayat & Ujian Zaman',
+    title: 'Buka Kitab Hikayat & Ujian Zaman',
+    summary: 'Klik tombol Hikayat di bilah atas untuk membaca babak cerita dan syarat naik era.',
+    instruction:
+      'Tekan tombol Hikayat di bilah atas layar untuk melihat 3 tab utama: Lembaran Hikayat, Ujian Zaman, dan Dewan Tokoh lintas generasi.',
+    details: [
+      'Setiap zaman memiliki 3 Babak cerita bersambung—pilihanmu pada Sidang Dewan memberi bonus, risiko, serta ingatan lintas zaman.',
+      'Untuk naik era (Zaman Es → Mesolitikum → Neolitikum → Perundagian → Kedatuan), penuhi syarat Ujian Zaman dan hadapi Banjir Sundaland.',
+    ],
+    tip: 'Saat Banjir Sundaland tiba di Era Mesolitikum, gunakan Overlay Zona Banjir untuk menyelamatkan bangunan dan bangun Dermaga untuk Pelayaran Cadik.',
+  },
+  {
+    step: 7,
+    category: 'Diplomasi Nusantara',
+    title: 'Jalin Barter & Kafilah Antar Suku',
+    summary: 'Buka Barter Suku di bilah bawah lalu tukar komoditas atau kirim bingkisan.',
+    instruction:
+      'Tekan tombol Barter Suku di bilah bawah, pilih salah satu suku tetangga Nusantara, lalu lakukan pertukaran komoditas atau kirim bingkisan diplomasi.',
+    details: [
+      'Setiap suku memiliki kebutuhan komoditas berbeda—menukar barang yang langka bagi mereka memberi nilai tukar jauh lebih menguntungkan.',
+      'Pantau tanda seru (!) pada Barter Suku untuk memenuhi Kafilah Darurat berhadiah besar.',
+    ],
+    tip: 'Membangun aliansi erat antar suku menjadi kunci penting menuju puncak kejayaan Era Kedatuan Nusantara!',
     highlightDock: 'BARTER',
   },
 ];

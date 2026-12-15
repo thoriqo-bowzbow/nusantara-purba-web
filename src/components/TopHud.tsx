@@ -105,10 +105,11 @@ export const TopHud: React.FC<TopHudProps> = ({
       {/* ===== MOBILE & TABLET HUD (< lg): Compact 2-Row Bar (collapses to 1-Row on short landscape) ===== */}
       <div className="lg:hidden px-3 py-1.5 space-y-1.5 mobile-landscape-row">
         {/* Row 1: Identity · Day & Phase · Weather · Detail Drawer Toggle */}
-        <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center justify-between gap-3 min-w-0">
           <button
+            type="button"
             onClick={() => setDetailOpen((v) => !v)}
-            className="flex items-center gap-2 min-w-0 text-left py-0.5 cursor-pointer"
+            className="flex items-center gap-2.5 flex-1 min-w-0 text-left py-0.5 cursor-pointer"
             aria-expanded={detailOpen}
             aria-label="Buka ringkasan lengkap desa dan cuaca"
           >
@@ -117,21 +118,21 @@ export const TopHud: React.FC<TopHudProps> = ({
               color={state.identity.bannerColor}
               size={26}
             />
-            <div className="min-w-0 leading-tight">
-              <div className="flex items-center gap-1.5 whitespace-nowrap">
-                <span className="font-pixel text-xs text-white truncate max-w-[130px] sm:max-w-[200px]">
+            <div className="flex-1 min-w-0 leading-tight">
+              <div className="flex items-center gap-1.5 min-w-0 whitespace-nowrap">
+                <span className="font-pixel text-xs sm:text-[13px] text-white truncate">
                   {state.identity.tribeName}
                 </span>
-                <span aria-hidden="true" className="text-slate-500 text-xs">·</span>
-                <span className="font-mono tabular-nums text-xs text-slate-200">
-                  M-{state.turn}
+                <span aria-hidden="true" className="text-slate-500 text-xs shrink-0">·</span>
+                <span className="font-mono tabular-nums text-xs text-slate-200 shrink-0">
+                  H-{state.turn}
                 </span>
                 <DayPhaseIcon phase={dayInfo.phase} />
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-slate-400 whitespace-nowrap mobile-landscape-hide">
-                <span className="text-[#F5B553] truncate max-w-[115px]">{eraInfo.name}</span>
-                <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1 text-slate-300 truncate max-w-[115px]">
+              <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-slate-400 whitespace-nowrap mobile-landscape-hide">
+                <span className="text-[#F5B553] shrink-0">{eraInfo.name}</span>
+                <span aria-hidden="true" className="shrink-0">·</span>
+                <span className="inline-flex items-center gap-1 text-slate-300 min-w-0 truncate">
                   <WeatherIcon weather={state.weather} className="w-3 h-3" />
                   <span className="truncate">{WEATHER_META[state.weather].name}</span>
                 </span>
@@ -379,10 +380,10 @@ export const TopHud: React.FC<TopHudProps> = ({
         </>
       )}
 
-      {/* ===== DESKTOP HUD (>= lg): Clean Single-Row Telemetry Bar ===== */}
-      <div className="hidden lg:flex items-center justify-between gap-4 px-4 py-2.5">
+      {/* ===== DESKTOP HUD (>= lg): Two-Tier Telemetry Bar on Laptop/Desktop, Single-Row on Ultrawide (>=1660px) ===== */}
+      <div className="hidden lg:flex lg:flex-wrap min-[1660px]:flex-nowrap items-center justify-between">
         {/* Zone 1: Tribe Identity, Era, Day Cycle & Climate */}
-        <div className="flex items-center gap-3.5 min-w-0 shrink-0">
+        <div className="order-1 flex items-center gap-3 min-w-0 px-4 py-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <ClanEmblem
               clanId={state.identity.clanId}
@@ -391,7 +392,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             />
             <div className="min-w-0">
               <div className="flex items-center gap-2 whitespace-nowrap">
-                <span className="font-pixel text-sm text-white truncate max-w-[160px]">
+                <span className="font-pixel text-sm text-white truncate max-w-[240px]">
                   {state.identity.tribeName}
                 </span>
                 <span aria-hidden="true" className="text-slate-500">·</span>
@@ -399,7 +400,7 @@ export const TopHud: React.FC<TopHudProps> = ({
                   {eraInfo.name}
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-400 whitespace-nowrap">
+              <div className="flex items-center gap-1.5 text-xs text-slate-400 whitespace-nowrap">
                 <span className="font-mono tabular-nums text-slate-200">{formatYear(state.yearNumeric)}</span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono tabular-nums text-slate-200">Hari ke-{state.turn}</span>
@@ -414,7 +415,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 pl-3.5 border-l border-[#2E383F]">
+          <div className="flex items-center gap-2 pl-3 border-l border-[#2E383F] shrink-0">
             <WeatherIcon weather={state.weather} />
             <div className="text-xs leading-tight">
               <div className="font-medium text-slate-200 whitespace-nowrap">
@@ -427,112 +428,127 @@ export const TopHud: React.FC<TopHudProps> = ({
           </div>
         </div>
 
-        {/* Zone 2: Core Resources & Survival Telemetry */}
-        <div className="flex items-center gap-4 xl:gap-5 overflow-x-auto no-scrollbar py-0.5">
-          {/* Food */}
-          <div className="flex flex-col shrink-0" title={`Pangan Segar: ${state.resources.panganSegar} · Pangan Awet: ${state.resources.panganAwet} · Basi: -${projection.foodSpoilage}`}>
-            <span className="text-[11px] text-slate-400 whitespace-nowrap">Pangan</span>
-            <div className="flex items-baseline gap-1.5 font-mono tabular-nums text-sm">
-              <span className={foodDanger ? 'text-rose-400 font-bold' : 'text-slate-100 font-semibold'}>
-                {totalFood}
-              </span>
-              <span className={`text-[11px] ${netFood >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {netFood >= 0 ? `+${netFood}` : netFood}
-              </span>
-            </div>
-          </div>
-
-          {/* Wood */}
-          <div className="flex flex-col shrink-0">
-            <span className="text-[11px] text-slate-400 whitespace-nowrap">Kayu</span>
-            <div className="flex items-baseline gap-1 font-mono tabular-nums text-sm">
-              <span className={`font-semibold ${woodStall ? 'text-rose-400' : 'text-slate-100'}`}>
-                {state.resources.kayu}
-              </span>
-              {projection.woodNet !== 0 && (
-                <span
-                  className={`text-[11px] ${
-                    woodStall
-                      ? 'text-rose-400'
-                      : projection.woodNet >= 0
-                      ? 'text-emerald-400'
-                      : 'text-amber-400'
-                  }`}
-                >
-                  {projection.woodNet > 0 ? `+${projection.woodNet}` : projection.woodNet}
+        {/* Zone 2: Core Resources & Survival Telemetry (Dedicated full-width bar < 1660px so nothing ever clips) */}
+        <div className="order-3 min-[1660px]:order-2 w-full min-[1660px]:w-auto flex items-center justify-between min-[1660px]:justify-center gap-4 xl:gap-5 px-4 py-1.5 min-[1660px]:px-2 min-[1660px]:py-0 bg-[#13181C] min-[1660px]:bg-transparent border-t border-[#263037] min-[1660px]:border-t-0">
+          {/* Primary Resources */}
+          <div className="flex items-center gap-5 xl:gap-6">
+            {/* Food */}
+            <div
+              className="flex flex-col shrink-0"
+              title={`Pangan Segar: ${state.resources.panganSegar} · Pangan Awet: ${state.resources.panganAwet} · Basi: -${projection.foodSpoilage}`}
+            >
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">Pangan</span>
+              <div className="flex items-baseline gap-1.5 font-mono tabular-nums text-sm">
+                <span className={foodDanger ? 'text-rose-400 font-bold' : 'text-slate-100 font-semibold'}>
+                  {totalFood}
                 </span>
-              )}
+                <span className={`text-[11px] ${netFood >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  {netFood >= 0 ? `+${netFood}` : netFood}
+                </span>
+              </div>
+            </div>
+
+            {/* Wood */}
+            <div className="flex flex-col shrink-0">
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">Kayu</span>
+              <div className="flex items-baseline gap-1 font-mono tabular-nums text-sm">
+                <span className={`font-semibold ${woodStall ? 'text-rose-400' : 'text-slate-100'}`}>
+                  {state.resources.kayu}
+                </span>
+                {projection.woodNet !== 0 && (
+                  <span
+                    className={`text-[11px] ${
+                      woodStall
+                        ? 'text-rose-400'
+                        : projection.woodNet >= 0
+                        ? 'text-emerald-400'
+                        : 'text-amber-400'
+                    }`}
+                  >
+                    {projection.woodNet > 0 ? `+${projection.woodNet}` : projection.woodNet}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Stone */}
+            <div className="flex flex-col shrink-0">
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">Batu</span>
+              <div className="flex items-baseline gap-1 font-mono tabular-nums text-sm">
+                <span className="text-slate-100 font-semibold">{state.resources.batu}</span>
+                {projection.stoneNet > 0 && (
+                  <span className="text-[11px] text-emerald-400">+{projection.stoneNet}</span>
+                )}
+              </div>
+            </div>
+
+            {/* Metal/Ore */}
+            <div className="flex flex-col shrink-0">
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">Logam</span>
+              <div className="flex items-baseline gap-1 font-mono tabular-nums text-sm">
+                <span className="text-slate-100 font-semibold">{state.resources.bijihLogam}</span>
+                {projection.oreNet > 0 && (
+                  <span className="text-[11px] text-emerald-400">+{projection.oreNet}</span>
+                )}
+              </div>
+            </div>
+
+            {/* Knowledge */}
+            <div className="flex flex-col shrink-0">
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">Pengetahuan</span>
+              <div className="flex items-baseline gap-1 font-mono tabular-nums text-sm">
+                <span className="text-sky-300 font-semibold">{state.resources.pengetahuan}</span>
+                <span className="text-[11px] text-sky-400/90">+{projection.knowledgeGain}</span>
+              </div>
             </div>
           </div>
 
-          {/* Stone */}
-          <div className="flex flex-col shrink-0">
-            <span className="text-[11px] text-slate-400 whitespace-nowrap">Batu</span>
-            <div className="flex items-baseline gap-1 font-mono tabular-nums text-sm">
-              <span className="text-slate-100 font-semibold">{state.resources.batu}</span>
-              {projection.stoneNet > 0 && (
-                <span className="text-[11px] text-emerald-400">+{projection.stoneNet}</span>
-              )}
-            </div>
-          </div>
+          <div className="hidden min-[1660px]:block w-px h-7 bg-[#2E383F] shrink-0" />
 
-          {/* Metal/Ore */}
-          <div className="flex flex-col shrink-0">
-            <span className="text-[11px] text-slate-400 whitespace-nowrap">Logam</span>
-            <div className="flex items-baseline gap-1 font-mono tabular-nums text-sm">
-              <span className="text-slate-100 font-semibold">{state.resources.bijihLogam}</span>
-              {projection.oreNet > 0 && (
-                <span className="text-[11px] text-emerald-400">+{projection.oreNet}</span>
-              )}
-            </div>
-          </div>
-
-          {/* Knowledge */}
-          <div className="flex flex-col shrink-0">
-            <span className="text-[11px] text-slate-400 whitespace-nowrap">Pengetahuan</span>
-            <div className="flex items-baseline gap-1 font-mono tabular-nums text-sm">
-              <span className="text-sky-300 font-semibold">{state.resources.pengetahuan}</span>
-              <span className="text-[11px] text-sky-400/90">+{projection.knowledgeGain}</span>
-            </div>
-          </div>
-
-          <div className="w-px h-7 bg-[#2E383F] shrink-0" />
-
-          {/* Workforce & Housing */}
-          <div className="flex items-center gap-3.5 shrink-0 text-xs font-mono tabular-nums">
-            <div className="flex items-center gap-1.5" title="Tenaga warga tersedia / total penduduk">
-              <Users className="w-3.5 h-3.5 text-[#F5B553]" />
+          {/* Workforce, Housing & Survival Telemetry */}
+          <div className="flex items-center gap-4 xl:gap-5 shrink-0 text-xs font-mono tabular-nums">
+            <div className="flex items-center gap-1.5" title="Tenaga warga tersedia / kapasitas harian">
+              <Users className="w-3.5 h-3.5 text-[#F5B553] shrink-0" />
               <span className="text-slate-100 font-semibold">
                 {state.laborAvailable}/{state.laborMax}
               </span>
-              <span className="text-slate-400 font-sans text-[11px] hidden xl:inline">Tenaga</span>
+              <span className="text-slate-400 font-sans text-[11px]">Tenaga</span>
             </div>
 
             <div className="flex items-center gap-1.5" title="Populasi / Kapasitas hunian">
-              <Home className="w-3.5 h-3.5 text-slate-400" />
+              <Home className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span className={state.population > projection.housingCapacity ? 'text-rose-400 font-semibold' : 'text-slate-200'}>
                 {state.population}/{projection.housingCapacity}
               </span>
+              <span className="text-slate-400 font-sans text-[11px] min-[1660px]:hidden">Hunian</span>
             </div>
 
             <div className="flex items-center gap-1.5" title={`Kehangatan: ${projection.warmthProvided} / kebutuhan ${projection.warmthTarget}`}>
-              <Flame className={`w-3.5 h-3.5 ${warmthDeficit ? 'text-rose-400' : 'text-amber-400'}`} />
+              <Flame className={`w-3.5 h-3.5 shrink-0 ${warmthDeficit ? 'text-rose-400' : 'text-amber-400'}`} />
               <span className={warmthDeficit ? 'text-rose-400 font-semibold' : 'text-slate-200'}>
                 {state.warmth}%
               </span>
+              <span className="text-slate-400 font-sans text-[11px] min-[1660px]:hidden">Hangat</span>
             </div>
 
             <div className="flex items-center gap-1.5" title="Kesehatan warga desa">
-              <HeartPulse className={`w-3.5 h-3.5 ${healthDanger ? 'text-rose-400' : 'text-emerald-400'}`} />
+              <HeartPulse className={`w-3.5 h-3.5 shrink-0 ${healthDanger ? 'text-rose-400' : 'text-emerald-400'}`} />
               <span className={healthDanger ? 'text-rose-400 font-semibold' : 'text-slate-200'}>
                 {state.health}%
               </span>
+              <span className="text-slate-400 font-sans text-[11px] min-[1660px]:hidden">Sehat</span>
+            </div>
+
+            <div className="hidden xl:flex min-[1660px]:hidden items-center gap-1.5" title="Kohesi sosial suku">
+              <Shield className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span className="text-slate-200">{state.cohesion}%</span>
+              <span className="text-slate-400 font-sans text-[11px]">Kohesi</span>
             </div>
           </div>
         </div>
 
         {/* Zone 3: Real Functional Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="order-2 min-[1660px]:order-3 flex items-center gap-1.5 xl:gap-2 px-4 py-2 shrink-0">
           <button
             onClick={() => onOpenHikayat('LEMBARAN')}
             title={`Buka Kitab Hikayat · Babak ${eraChaptersDone}/3 · Ujian Zaman ${eraTrial.completedCount}/${eraTrial.criteria.length}`}

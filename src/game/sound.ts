@@ -279,22 +279,29 @@ class NusantaraSound {
     slideTo?: number
   ) {
     const ctx = this.ensureContext();
-    if (!ctx) return;
-    const start = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, start);
-    if (slideTo) {
-      osc.frequency.exponentialRampToValueAtTime(slideTo, start + duration);
+    if (!ctx || ctx.state === 'closed') return;
+    try {
+      const safeDur = Math.max(0.025, duration);
+      const safeFreq = Math.max(20, freq);
+      const safeVol = Math.max(0.001, volume);
+      const start = ctx.currentTime + Math.max(0, delay);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(safeFreq, start);
+      if (slideTo && slideTo > 20) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, start + safeDur);
+      }
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(safeVol, start + Math.min(0.012, safeDur * 0.4));
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + safeDur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + safeDur + 0.02);
+    } catch {
+      // Ignore Web Audio scheduling errors in restricted environments
     }
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(volume, start + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + duration + 0.02);
   }
 
   public click() {
@@ -405,11 +412,13 @@ class NusantaraSound {
   }
 
   public thunder() {
+    if (this.muted) return;
     const nowMs = Date.now();
     if (nowMs - this.lastThunderMs < 3500) return;
+    // Only trigger ambient thunder if AudioContext was already unlocked by a user gesture
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
     this.lastThunderMs = nowMs;
-    const ctx = this.ensureContext();
-    if (!ctx) return;
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();

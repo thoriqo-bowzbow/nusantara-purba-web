@@ -16,12 +16,21 @@ import { formatYear, getEffectiveLaborMax, nextId } from './core';
 import { hasDoctrine } from './doctrines';
 import { getStorageCapacity } from './village';
 
-export const MAX_CONCURRENT_EXPEDITIONS = 2;
+export const FLEETS_PER_DOCK = 2;
+export const MAX_CONCURRENT_EXPEDITIONS = FLEETS_PER_DOCK;
+
+export function getDockCount(state: GameState): number {
+  let count = 0;
+  for (const t of state.tiles) {
+    if (t.building?.type === 'dermaga_barter' || t.building?.type === 'galangan_cadik') {
+      count += 1;
+    }
+  }
+  return count;
+}
 
 export function hasActiveDock(state: GameState): boolean {
-  return state.tiles.some(
-    (t) => t.building?.type === 'dermaga_barter' || t.building?.type === 'galangan_cadik'
-  );
+  return getDockCount(state) > 0;
 }
 
 export function hasShipyard(state: GameState): boolean {
@@ -29,7 +38,7 @@ export function hasShipyard(state: GameState): boolean {
 }
 
 export function getMaxConcurrentExpeditions(state: GameState): number {
-  return MAX_CONCURRENT_EXPEDITIONS + (hasShipyard(state) ? 1 : 0);
+  return getDockCount(state) * FLEETS_PER_DOCK;
 }
 
 export function getExpeditionEffectiveRisk(state: GameState, routeId: ExpeditionRouteId): number {
@@ -41,8 +50,13 @@ export function getExpeditionEffectiveRisk(state: GameState, routeId: Expedition
   if (state.weather === 'BADAI_PETIR' || state.weather === 'BADAI_ES') risk += 15;
   else if (state.weather === 'HUJAN_MONSUN') risk += 6;
   else if (state.weather === 'CERAH_TROPIS') risk -= 6;
-  const dock = state.tiles.find((t) => t.building?.type === 'dermaga_barter')?.building;
-  if (dock && dock.level > 1) risk -= (dock.level - 1) * 6;
+  const bestDockLevel = state.tiles.reduce((maxLv, t) => {
+    if (t.building?.type === 'dermaga_barter') {
+      return Math.max(maxLv, t.building.level);
+    }
+    return maxLv;
+  }, 1);
+  if (bestDockLevel > 1) risk -= (bestDockLevel - 1) * 6;
   return Math.max(5, Math.min(80, Math.round(risk)));
 }
 
@@ -55,15 +69,16 @@ export function canLaunchExpedition(
   if (!state.sundalandFlooded) {
     return { ok: false, reason: 'Laut Nusantara baru terbuka penuh setelah Banjir Besar Sundaland selesai.' };
   }
-  if (!hasActiveDock(state)) {
-    return { ok: false, reason: 'Dirikan Dermaga Barter atau Galangan Cadik terlebih dulu di pesisir.' };
+  const dockCount = getDockCount(state);
+  if (dockCount === 0) {
+    return { ok: false, reason: 'Dirikan Dermaga Perahu Cadik atau Galangan di tepi pantai terlebih dulu.' };
   }
   const maxSlots = getMaxConcurrentExpeditions(state);
   if (state.activeExpeditions.length >= maxSlots) {
-    return { ok: false, reason: `Maksimal ${maxSlots} ekspedisi cadik dapat berlayar bersamaan.` };
-  }
-  if (state.activeExpeditions.some((e) => e.routeId === routeId)) {
-    return { ok: false, reason: `Armada cadik sudah sedang berlayar menuju ${route.name}.` };
+    return {
+      ok: false,
+      reason: `Kapasitas penuh (${maxSlots} armada dari ${dockCount} dermaga). Bangun dermaga pantai baru untuk menambah +${FLEETS_PER_DOCK} armada.`,
+    };
   }
   if (state.laborAvailable < route.crewRequired) {
     return {

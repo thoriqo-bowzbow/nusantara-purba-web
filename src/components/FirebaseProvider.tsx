@@ -25,6 +25,7 @@ interface CloudSaveContextValue {
   activeSlotId: CloudSaveSlotId;
   syncStatus: CloudSyncStatus;
   cloudError: string | null;
+  unauthorizedDomain: string | null;
   legacyClearedCount: number;
   setActiveSlotId: (slotId: CloudSaveSlotId) => void;
   signInWithGoogle: () => Promise<boolean>;
@@ -41,21 +42,49 @@ interface CloudSaveContextValue {
 
 const CloudSaveContext = createContext<CloudSaveContextValue | null>(null);
 
+function extractFirebaseErrorCode(error: unknown): string {
+  if (error && typeof error === 'object' && 'code' in error && typeof (error as { code?: unknown }).code === 'string') {
+    return (error as { code: string }).code;
+  }
+  const msg = error instanceof Error ? error.message : String(error);
+  const match = msg.match(/\((auth\/[a-z0-9-]+)\)/i);
+  return match ? match[1] : '';
+}
+
 function formatUserFacingError(error: unknown, fallback: string): string {
   if (isQuotaExceededError(error)) {
     return 'Kuota harian gratis Firestore telah tercapai. Coba simpan kembali besok setelah kuota reset.';
   }
+  const code = extractFirebaseErrorCode(error);
   const msg = error instanceof Error ? error.message : String(error);
-  if (msg.includes('auth/popup-closed-by-user') || msg.includes('auth/cancelled-popup-request')) {
+  if (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request' ||
+    msg.includes('auth/popup-closed-by-user') ||
+    msg.includes('auth/cancelled-popup-request')
+  ) {
     return 'Proses masuk Google dibatalkan.';
   }
-  if (msg.includes('auth/popup-blocked')) {
-    return 'Popup login Google diblokir browser. Izinkan popup lalu coba lagi.';
+  if (code === 'auth/popup-blocked' || msg.includes('auth/popup-blocked')) {
+    return 'Popup login Google diblokir browser. Izinkan popup untuk situs ini lalu coba lagi.';
   }
-  if (msg.includes('auth/network-request-failed') || msg.includes('client is offline')) {
-    return 'Koneksi internet terputus. Periksa jaringan lalu coba simpan ulang.';
+  if (code === 'auth/unauthorized-domain' || msg.includes('auth/unauthorized-domain')) {
+    return 'Domain preview ini belum terdaftar di Authorized domains Firebase Authentication.';
   }
-  return fallback;
+  if (
+    code === 'auth/operation-not-supported-in-this-environment' ||
+    msg.includes('auth/operation-not-supported-in-this-environment')
+  ) {
+    return 'Browser membatasi penyimpanan sesi di dalam iframe preview. Izinkan cookie pihak ketiga atau buka preview di tab baru.';
+  }
+  if (
+    code === 'auth/network-request-failed' ||
+    msg.includes('auth/network-request-failed') ||
+    msg.includes('client is offline')
+  ) {
+    return 'Koneksi internet terputus. Periksa jaringan lalu coba lagi.';
+  }
+  return code ? `${fallback} (${code})` : fallback;
 }
 
 export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -67,12 +96,14 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [activeSlotId, setActiveSlotIdState] = useState<CloudSaveSlotId>('slot-1');
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('IDLE');
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [unauthorizedDomain, setUnauthorizedDomain] = useState<string | null>(null);
   const [legacyClearedCount, setLegacyClearedCount] = useState(0);
 
   const profileReadyUidRef = useRef<string | null>(null);
   const existingSlotsRef = useRef<Set<CloudSaveSlotId>>(new Set());
   const syncedSignatureRef = useRef<Partial<Record<CloudSaveSlotId, string>>>({});
   const inFlightSaveRef = useRef<Promise<void> | null>(null);
+  const autoSavePausedRef = useRef(false);
 
   const setActiveSlotId = useCallback((slotId: CloudSaveSlotId) => {
     setActiveSlotIdState(slotId);
@@ -81,6 +112,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const hydrateFromCloud = useCallback(async (signedInUser: User) => {
     setCloudLoading(true);
     setCloudError(null);
+    autoSavePausedRef.current = false;
     try {
       if (profileReadyUidRef.current !== signedInUser.uid) {
         await ensureUserProfile(signedInUser);
@@ -133,10 +165,20 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const signInWithGoogle = useCallback(async (): Promise<boolean> => {
     setAuthBusy(true);
     setCloudError(null);
+    setUnauthorizedDomain(null);
     try {
       await signInWithGoogleAccount();
       return true;
     } catch (error) {
+      const code = extractFirebaseErrorCode(error);
+      const msg = error instanceof Error ? error.message : String(error);
+      if (
+        (code === 'auth/unauthorized-domain' || msg.includes('auth/unauthorized-domain')) &&
+        typeof window !== 'undefined' &&
+        window.location.hostname
+      ) {
+        setUnauthorizedDomain(window.location.hostname);
+      }
       setCloudError(formatUserFacingError(error, 'Gagal masuk dengan akun Google.'));
       return false;
     } finally {
@@ -176,8 +218,12 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       const nextSig = computeCloudSaveSignature(state);
-      if (!options?.force && syncedSignatureRef.current[slotId] === nextSig) {
-        return { ok: true, skipped: true };
+      if (!options?.force) {
+        if (autoSavePausedRef.current || syncedSignatureRef.current[slotId] === nextSig) {
+          return { ok: true, skipped: true };
+        }
+      } else {
+        autoSavePausedRef.current = false;
       }
 
       // Serialize concurrent writes cleanly to prevent race conditions
@@ -202,6 +248,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           const savedRecord = await saveGameToCloud(user, slotId, state, existingSlotsRef.current);
           existingSlotsRef.current.add(slotId);
           syncedSignatureRef.current[slotId] = nextSig;
+          autoSavePausedRef.current = false;
           setCloudSaves((prev) => {
             const others = prev.filter((item) => item.slotId !== slotId);
             return [...others, savedRecord].sort((a, b) => a.slotId.localeCompare(b.slotId));
@@ -213,6 +260,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             error,
             'Gagal menyimpan progres ke Cloud. Periksa koneksi lalu coba lagi.'
           );
+          autoSavePausedRef.current = true;
           setSyncStatus('ERROR');
           setCloudError(message);
           result = { ok: false, error: message };
@@ -259,6 +307,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       activeSlotId,
       syncStatus,
       cloudError,
+      unauthorizedDomain,
       legacyClearedCount,
       setActiveSlotId,
       signInWithGoogle,
@@ -284,6 +333,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       signInWithGoogle,
       signOutUser,
       syncStatus,
+      unauthorizedDomain,
       user,
     ]
   );

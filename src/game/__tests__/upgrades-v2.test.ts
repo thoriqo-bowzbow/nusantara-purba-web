@@ -16,7 +16,9 @@ import {
   getBuildingDisplayName,
   getBuildingUpgradeCost,
   getCrewAtSea,
+  getDockCount,
   getMaxBartersPerTurn,
+  getMaxConcurrentExpeditions,
   getStorageCapacity,
   getTile,
   getTribeTradeSpread,
@@ -162,6 +164,47 @@ describe('v2 upgrades: sites, doctrines, expeditions, events, victories & save m
     expect(totalReports).toBeGreaterThanOrEqual(1);
     expect(cur.activeExpeditions).toHaveLength(0);
     expect(cur.expeditionsCompleted).toBeGreaterThanOrEqual(1);
+  });
+
+  it('scales concurrent voyage fleets by coastal dock count (2 fleets per dock)', () => {
+    const state = createNewGame('PENGEMBARA');
+    state.population = 20;
+    state.laborMax = 20;
+    state.laborAvailable = 20;
+    state.resources.panganAwet = 200;
+    state.resources.garam = 100;
+    state.tiles = applySundalandFlood(state.tiles).tiles;
+    state.sundalandFlooded = true;
+
+    expect(getDockCount(state)).toBe(0);
+    expect(getMaxConcurrentExpeditions(state)).toBe(0);
+
+    // 1 coastal dock -> 2 concurrent fleets
+    const dock1 = getTile(state.tiles, START_CENTER.x, START_CENTER.y + 1)!;
+    dock1.biome = 'pesisir';
+    dock1.explored = true;
+    dock1.building = { type: 'dermaga_barter', level: 1, condition: 100, builtTurn: 1 };
+    expect(getDockCount(state)).toBe(1);
+    expect(getMaxConcurrentExpeditions(state)).toBe(2);
+
+    let cur = launchExpedition(state, 'suwarnadwipa').state;
+    cur = launchExpedition(cur, 'wallacea').state;
+    expect(cur.activeExpeditions).toHaveLength(2);
+    expect(canLaunchExpedition(cur, 'maluku_purba').ok).toBe(false);
+
+    // 2nd coastal dock -> 4 concurrent fleets (can launch 3rd & 4th, including same route)
+    const dock2 = getTile(cur.tiles, START_CENTER.x + 1, START_CENTER.y + 1)!;
+    dock2.biome = 'pesisir';
+    dock2.explored = true;
+    dock2.building = { type: 'dermaga_barter', level: 1, condition: 100, builtTurn: 2 };
+    expect(getDockCount(cur)).toBe(2);
+    expect(getMaxConcurrentExpeditions(cur)).toBe(4);
+    expect(canLaunchExpedition(cur, 'suwarnadwipa').ok).toBe(true);
+
+    cur = launchExpedition(cur, 'suwarnadwipa').state;
+    cur = launchExpedition(cur, 'maluku_purba').state;
+    expect(cur.activeExpeditions).toHaveLength(4);
+    expect(canLaunchExpedition(cur, 'nusa_tenggara').ok).toBe(false);
   });
 
   it('provides 25 era-filtered events (5 per era), 5 two-stage chains, and zero soft-locks with empty stock', () => {

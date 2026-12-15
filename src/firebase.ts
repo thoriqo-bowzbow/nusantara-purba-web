@@ -1,5 +1,15 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  browserSessionPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  inMemoryPersistence,
+  type Auth,
+} from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { resolveFirebaseAuthDomain } from './game/authDomain';
 
@@ -12,6 +22,8 @@ const firebaseConfig = {
   appId: '1:1055237028192:web:eaba0401bcbe6460540605',
 };
 
+export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
+
 const resolvedAuthDomain = resolveFirebaseAuthDomain(
   typeof window !== 'undefined' ? window.location.hostname : undefined,
   firebaseConfig.authDomain,
@@ -23,8 +35,27 @@ const app = initializeApp({
   authDomain: resolvedAuthDomain,
 });
 
+function createResilientAuth(): Auth {
+  if (typeof window === 'undefined') {
+    return getAuth(app);
+  }
+  try {
+    return initializeAuth(app, {
+      persistence: [
+        indexedDBLocalPersistence,
+        browserLocalPersistence,
+        browserSessionPersistence,
+        inMemoryPersistence,
+      ],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    return getAuth(app);
+  }
+}
+
 export const db = getFirestore(app);
-export const auth = getAuth(app);
+export const auth = createResilientAuth();
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 

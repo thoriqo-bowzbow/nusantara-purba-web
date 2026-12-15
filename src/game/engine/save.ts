@@ -15,6 +15,7 @@ import {
   FAUNA_DATA,
   TECH_MAP,
   TRADEABLE_KEYS,
+  TUTORIAL_STEPS,
   WEATHER_META,
 } from '../data';
 import { STORY_CHAPTER_MAP, ZONE_META } from '../storyData';
@@ -22,6 +23,7 @@ import type {
   ActiveExpedition,
   ArchaeologySiteId,
   ArtifactId,
+  BuildingType,
   Difficulty,
   DoctrineId,
   EraId,
@@ -307,7 +309,7 @@ export function validateAndHydrateGameState(raw: unknown): GameState | null {
     difficulty: validDifficulty,
     timeMode: validTimeMode,
     identity: cleanIdentity,
-    tutorialStep: toSafeInt(parsed.tutorialStep, 6, 0, 6),
+    tutorialStep: toSafeInt(parsed.tutorialStep, TUTORIAL_STEPS.length, 0, TUTORIAL_STEPS.length),
     tutorialDismissed: typeof parsed.tutorialDismissed === 'boolean' ? parsed.tutorialDismissed : true,
     turn: toSafeInt(parsed.turn, 1, 1, 99999),
     yearNumeric:
@@ -341,6 +343,15 @@ export function validateAndHydrateGameState(raw: unknown): GameState | null {
     gridSize: GRID_SIZE,
     tiles: validTiles,
     unlockedTechs,
+    newlyUnlockedBuildings: Array.isArray(parsed.newlyUnlockedBuildings)
+      ? Array.from(
+          new Set(
+            parsed.newlyUnlockedBuildings.filter(
+              (b): b is BuildingType => typeof b === 'string' && b in BUILDING_MAP
+            )
+          )
+        ).slice(0, 30)
+      : [],
     tribes: cleanTribes,
     discoveredSites: cleanSites,
     unlockedArtifacts: cleanArtifacts,

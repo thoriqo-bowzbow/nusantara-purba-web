@@ -1,7 +1,8 @@
 // Technology prerequisites, research progression, and era advancement.
 
-import { ERA_MAP, TECH_MAP } from '../data';
+import { BUILDINGS, ERA_MAP, TECH_MAP } from '../data';
 import type {
+  BuildingType,
   ChronicleEntry,
   EraId,
   GameState,
@@ -33,13 +34,22 @@ export function canResearchTech(state: GameState, techId: string): { ok: boolean
 export function researchTech(
   state: GameState,
   techId: string
-): { state: GameState; eraAdvanced?: EraId; error?: string } {
+): { state: GameState; eraAdvanced?: EraId; unlockedBuildings?: BuildingType[]; error?: string } {
   const check = canResearchTech(state, techId);
   if (!check.ok) return { state, error: check.reason };
 
   const tech = TECH_MAP[techId];
   const newResources = { ...state.resources, pengetahuan: state.resources.pengetahuan - tech.cost };
   const newUnlocked = [...state.unlockedTechs, techId];
+  const freshlyUnlockedBuildings = BUILDINGS.filter(
+    (b) =>
+      b.requiredTech === techId ||
+      (tech.unlocksBuildings?.includes(b.type) &&
+        (!b.requiredTech || newUnlocked.includes(b.requiredTech)))
+  ).map((b) => b.type);
+  const nextNewlyUnlockedBuildings = Array.from(
+    new Set([...(state.newlyUnlockedBuildings ?? []), ...freshlyUnlockedBuildings])
+  );
   let newEra = state.era;
   let floodCountdown = state.floodCountdown;
   let floodStage = state.floodStage;
@@ -199,10 +209,12 @@ export function researchTech(
       floodStage,
       resources: newResources,
       unlockedTechs: newUnlocked,
+      newlyUnlockedBuildings: nextNewlyUnlockedBuildings,
       activeEvent,
       story: nextStory,
       chronicle: [...logs, ...state.chronicle].slice(0, 60),
     },
     eraAdvanced,
+    unlockedBuildings: freshlyUnlockedBuildings,
   };
 }

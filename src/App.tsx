@@ -25,10 +25,11 @@ import { TopHud } from './components/TopHud';
 import { TutorialOverlay } from './components/TutorialOverlay';
 import { VoyageModal } from './components/VoyageModal';
 import { type CloudSaveRecord, type CloudSaveSlotId } from './game/cloudSave';
-import { TECHNOLOGIES, TUTORIAL_STEPS } from './game/data';
+import { BUILDING_MAP, TECHNOLOGIES, TUTORIAL_STEPS } from './game/data';
 import {
   adoptDoctrine,
   calculateTurnProjection,
+  canExploreTile,
   canResearchTech,
   claimArchaeologySite,
   createNewGame,
@@ -79,6 +80,7 @@ export default function App() {
     activeSlotId,
     syncStatus,
     cloudError,
+    unauthorizedDomain,
     legacyClearedCount,
     setActiveSlotId,
     signInWithGoogle,
@@ -92,6 +94,7 @@ export default function App() {
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [activePanel, setActivePanel] = useState<ActivePanel>('NONE');
   const [hikayatTab, setHikayatTab] = useState<'LEMBARAN' | 'UJIAN' | 'DEWAN' | null>(null);
+  const [tutorialModalOpen, setTutorialModalOpen] = useState(false);
   const [selectedTile, setSelectedTile] = useState<{ x: number; y: number } | null>(null);
   const [placingBuilding, setPlacingBuilding] = useState<BuildingType | null>(null);
   const [huntInitialTarget, setHuntInitialTarget] = useState<{ x: number; y: number } | null>(null);
@@ -181,6 +184,19 @@ export default function App() {
     return getAvailableDoctrineEras(gameState).length;
   }, [gameState]);
 
+  const newBuildingCount = useMemo(() => {
+    if (!gameState) return 0;
+    return (gameState.newlyUnlockedBuildings ?? []).filter((bType) => {
+      const def = BUILDING_MAP[bType];
+      if (!def) return false;
+      const unlocked = !def.requiredTech || gameState.unlockedTechs.includes(def.requiredTech);
+      const alreadyBuiltUnique = Boolean(
+        def.unique && gameState.tiles.some((t) => t.building?.type === bType)
+      );
+      return unlocked && !alreadyBuiltUnique;
+    }).length;
+  }, [gameState]);
+
   const floodAtRiskCount = useMemo(() => {
     if (!gameState || gameState.sundalandFlooded) return 0;
     return gameState.tiles.filter((t) => t.floodRisk && Boolean(t.building)).length;
@@ -227,6 +243,17 @@ export default function App() {
       if (adj) return { x: adj.x, y: adj.y, label: 'Bangun Hunian di Sini' };
     }
     if (gameState.tutorialStep === 2) {
+      // Suggest a nearby explorable fog tile to teach 24x24 map exploration & zones
+      const fogTile = gameState.tiles
+        .filter((t) => !t.explored && canExploreTile(gameState, t.x, t.y).ok)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - START_CENTER.x, a.y - START_CENTER.y) -
+            Math.hypot(b.x - START_CENTER.x, b.y - START_CENTER.y)
+        )[0];
+      if (fogTile) return { x: fogTile.x, y: fogTile.y, label: 'Jelajahi Kabut' };
+    }
+    if (gameState.tutorialStep === 3) {
       // Suggest a nearby Rusa herd (safest first hunt) or any explored fauna
       const rusa =
         gameState.tiles.find((t) => t.explored && t.fauna?.type === 'rusa') ??
@@ -281,6 +308,7 @@ export default function App() {
     setDayProgress(0.08);
     setActivePanel('NONE');
     setHikayatTab(null);
+    setTutorialModalOpen(false);
     setSelectedTile(null);
     setPlacingBuilding(null);
     setLastHuntReport(null);
@@ -306,6 +334,7 @@ export default function App() {
     setVoyageBanner(null);
     setActivePanel('NONE');
     setHikayatTab(null);
+    setTutorialModalOpen(false);
     setSelectedTile(null);
     setPlacingBuilding(null);
   };
@@ -358,14 +387,20 @@ export default function App() {
     }
   };
 
-  const handleToggleTutorial = () => {
+  const handleOpenTutorialModal = () => {
     if (!gameState) return;
     soundFX.click();
-    const next: GameState = {
-      ...gameState,
-      tutorialDismissed: !gameState.tutorialDismissed,
-    };
-    setGameState(next);
+    if (gameState.tutorialDismissed) {
+      setGameState({ ...gameState, tutorialDismissed: false });
+    }
+    setTutorialModalOpen((open) => !open);
+  };
+
+  const handleDismissTutorialBar = () => {
+    if (!gameState) return;
+    soundFX.click();
+    setTutorialModalOpen(false);
+    setGameState({ ...gameState, tutorialDismissed: true });
   };
 
   const handleReturnTitle = () => {
@@ -401,9 +436,24 @@ export default function App() {
 
   const handleSelectBuildingToPlace = (type: BuildingType) => {
     soundFX.click();
+    if (gameState?.newlyUnlockedBuildings?.includes(type)) {
+      setGameState({
+        ...gameState,
+        newlyUnlockedBuildings: gameState.newlyUnlockedBuildings.filter((b) => b !== type),
+      });
+    }
     setPlacingBuilding(type);
     setActivePanel('NONE');
     setSelectedTile(null);
+  };
+
+  const handleClearAllNewBuildings = () => {
+    if (!gameState || !gameState.newlyUnlockedBuildings?.length) return;
+    soundFX.click();
+    setGameState({
+      ...gameState,
+      newlyUnlockedBuildings: [],
+    });
   };
 
   const handlePlaceBuildingOnTile = useCallback(
@@ -421,7 +471,7 @@ export default function App() {
       const updated = advanceTutorialIf(
         res.state,
         1,
-        'Langkah 2 selesai! Hunian berdiri. Lanjut berburu fauna purba.'
+        'Langkah 2 selesai! Hunian berdiri. Sekarang coba jelajahi wilayah berkabut di peta.'
       );
       setGameState(updated);
       if (res.feedback) pushFeedback(res.feedback);
@@ -471,7 +521,12 @@ export default function App() {
     }
     soundFX.gather();
     dispatchWorker(x, y, 'EXPLORE');
-    setGameState(res.state);
+    const updated = advanceTutorialIf(
+      res.state,
+      2,
+      'Langkah 3 selesai! Wilayah baru terbuka. Sekarang coba berburu fauna purba.'
+    );
+    setGameState(updated);
     if (res.feedback) pushFeedback(res.feedback);
   };
 
@@ -534,8 +589,8 @@ export default function App() {
     soundFX.hunt(res.result.success);
     const updated = advanceTutorialIf(
       res.state,
-      2,
-      'Langkah 3 selesai! Ekspedisi perburuan dijalankan. Sekarang coba lanjut ke hari berikutnya.'
+      3,
+      'Langkah 4 selesai! Perburuan dijalankan. Sekarang coba lanjut ke hari berikutnya.'
     );
     setGameState(updated);
     setLastHuntReport(res.result);
@@ -558,12 +613,22 @@ export default function App() {
     }
     const updated = advanceTutorialIf(
       res.state,
-      4,
-      'Langkah 5 selesai! Teknologi baru dikuasai. Terakhir, coba barter dengan suku tetangga.'
+      5,
+      'Langkah 6 selesai! Teknologi baru dikuasai. Sekarang buka Kitab Hikayat di bilah atas.'
     );
     setGameState(updated);
     if (res.state.era === 'MESOLITIKUM' && gameState.era !== 'MESOLITIKUM') {
       showToast('Peringatan! Banjir Besar Sundaland dimulai — pantau zona rawan dalam 5 hari.', 'INFO');
+    } else if (res.unlockedBuildings && res.unlockedBuildings.length > 0) {
+      const names = res.unlockedBuildings
+        .map((bType) => BUILDING_MAP[bType]?.name)
+        .filter((name): name is string => Boolean(name));
+      if (names.length > 0) {
+        showToast(
+          `Bangunan baru terbuka di menu Bangun: ${names.join(', ')}!`,
+          'SUCCESS'
+        );
+      }
     }
   };
 
@@ -608,8 +673,8 @@ export default function App() {
     soundFX.barter();
     const updated = advanceTutorialIf(
       res.state,
-      5,
-      'Semua 6 langkah panduan selesai! Peradabanmu siap menaklukkan sejarah Nusantara.'
+      7,
+      'Semua 8 langkah panduan selesai! Peradabanmu siap menaklukkan sejarah Nusantara.'
     );
     setGameState(updated);
     setBarterBanner(res.message ?? 'Barter berhasil!');
@@ -627,8 +692,8 @@ export default function App() {
     soundFX.barter();
     const updated = advanceTutorialIf(
       res.state,
-      5,
-      'Semua 6 langkah panduan selesai! Peradabanmu siap menaklukkan sejarah Nusantara.'
+      7,
+      'Semua 8 langkah panduan selesai! Peradabanmu siap menaklukkan sejarah Nusantara.'
     );
     setGameState(updated);
     setBarterBanner(res.message ?? 'Kafilah darurat terpenuhi!');
@@ -646,8 +711,8 @@ export default function App() {
     soundFX.barter();
     const updated = advanceTutorialIf(
       res.state,
-      5,
-      'Semua 6 langkah panduan selesai! Peradabanmu siap menaklukkan sejarah Nusantara.'
+      7,
+      'Semua 8 langkah panduan selesai! Peradabanmu siap menaklukkan sejarah Nusantara.'
     );
     setGameState(updated);
     setBarterBanner(res.message ?? 'Bingkisan diplomasi terkirim.');
@@ -670,8 +735,8 @@ export default function App() {
     const res = resolveTurn(gameState);
     const updated = advanceTutorialIf(
       res.state,
-      3,
-      'Langkah 4 selesai! Hari baru dimulai dan tenaga pulih. Sekarang teliti teknologi pertama.'
+      4,
+      'Langkah 5 selesai! Hari baru dimulai dan tenaga pulih. Sekarang buka Ilmu & Adat.'
     );
     setDayProgress(0.08);
     setGameState(updated);
@@ -744,6 +809,15 @@ export default function App() {
     soundFX.click();
     setActivePanel('NONE');
     setPlacingBuilding(null);
+    setTutorialModalOpen(false);
+    if (gameState && !gameState.tutorialDismissed && gameState.tutorialStep === 6) {
+      const updated = advanceTutorialIf(
+        gameState,
+        6,
+        'Langkah 7 selesai! Kitab Hikayat dibuka. Terakhir, jalin barter dengan suku tetangga.'
+      );
+      setGameState(updated);
+    }
     setHikayatTab(tab);
   };
 
@@ -761,6 +835,7 @@ export default function App() {
         authReady={authReady}
         authBusy={authBusy}
         error={cloudError}
+        unauthorizedDomain={unauthorizedDomain}
         onSignInGoogle={signInWithGoogle}
       />
     );
@@ -805,7 +880,7 @@ export default function App() {
         activeSlotLabel={activeSlotLabel}
         onToggleMute={handleToggleMute}
         onToggleAmbient={handleToggleAmbient}
-        onToggleTutorial={handleToggleTutorial}
+        onToggleTutorial={handleOpenTutorialModal}
         onOpenHikayat={handleOpenHikayat}
         onSave={handleSave}
         onReturnTitle={handleReturnTitle}
@@ -875,21 +950,43 @@ export default function App() {
             </div>
           )}
 
-        {/* Live Progress-Tracking Interactive Tutorial */}
-        {activePanel === 'NONE' && !gameState.activeEvent && !placingBuilding && (
-          <TutorialOverlay
-            state={gameState}
-            suggestedTile={tutorialTargetTile}
-            onFocusTile={(x, y) => handleSelectTile(x, y)}
-            onOpenPanel={handleSelectPanel}
-            onDismiss={handleToggleTutorial}
-          />
-        )}
+        {/* Live Progress-Tracking Interactive Tutorial (Slim Top-Center Bar + Centered Guide Modal) */}
+        {activePanel === 'NONE' &&
+          !gameState.activeEvent &&
+          !pendingCutscene &&
+          !activeStoryChapter &&
+          !placingBuilding && (
+            <TutorialOverlay
+              state={gameState}
+              modalOpen={tutorialModalOpen}
+              floodBannerActive={Boolean(
+                gameState.floodCountdown !== null &&
+                  gameState.floodCountdown > 0 &&
+                  !gameState.sundalandFlooded
+              )}
+              suggestedTile={tutorialTargetTile}
+              onFocusTile={handleSelectTile}
+              onOpenPanel={handleSelectPanel}
+              onOpenHikayat={handleOpenHikayat}
+              onOpenModal={() => setTutorialModalOpen(true)}
+              onCloseModal={() => setTutorialModalOpen(false)}
+              onDismiss={handleDismissTutorialBar}
+            />
+          )}
 
         {/* Toast Notification */}
         {toast && (
           <div
-            className={`absolute ${gameState.floodCountdown !== null && gameState.floodCountdown > 0 && !gameState.sundalandFlooded && !placingBuilding ? 'top-20 md:top-16' : 'top-14 md:top-4'} left-3 right-3 md:left-1/2 md:right-auto md:-translate-x-1/2 z-30 px-4 py-2 rounded-md border text-xs font-medium shadow-lg text-center md:text-left ${
+            className={`absolute ${
+              gameState.floodCountdown !== null &&
+              gameState.floodCountdown > 0 &&
+              !gameState.sundalandFlooded &&
+              !placingBuilding
+                ? 'top-28 sm:top-24'
+                : !gameState.tutorialDismissed && !tutorialModalOpen
+                ? 'top-16'
+                : 'top-4'
+            } left-3 right-3 md:left-1/2 md:right-auto md:-translate-x-1/2 z-30 px-4 py-2 rounded-md border text-xs font-medium shadow-lg text-center md:text-left ${
               toast.tone === 'ERROR'
                 ? 'bg-[#2C1719]/95 border-[#D14949]/70 text-rose-200'
                 : toast.tone === 'SUCCESS'
@@ -923,6 +1020,7 @@ export default function App() {
             state={gameState}
             selectedBuilding={placingBuilding}
             onSelectBuilding={handleSelectBuildingToPlace}
+            onClearAllNewBuildings={handleClearAllNewBuildings}
             onClose={() => setActivePanel('NONE')}
           />
         )}
@@ -933,6 +1031,7 @@ export default function App() {
         state={gameState}
         dayProgress={dayProgress}
         activePanel={activePanel}
+        newBuildingCount={newBuildingCount}
         availableTechCount={availableTechCount}
         availableDoctrineCount={availableDoctrineCount}
         urgentCaravanCount={urgentCaravanCount}

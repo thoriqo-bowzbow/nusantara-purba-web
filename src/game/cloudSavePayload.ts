@@ -190,6 +190,7 @@ export function computeCloudSaveSignature(state: GameState): string {
     builtCount,
     exploredCount,
     state.unlockedTechs.length,
+    state.newlyUnlockedBuildings?.length ?? 0,
     state.discoveredSites.length,
     state.unlockedArtifacts.length,
     Object.keys(state.activeDoctrines).length,

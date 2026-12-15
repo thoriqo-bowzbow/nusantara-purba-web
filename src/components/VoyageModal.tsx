@@ -20,10 +20,12 @@ import {
   canLaunchExpedition,
   EXPEDITION_ROUTE_MAP,
   EXPEDITION_ROUTES,
+  FLEETS_PER_DOCK,
   getCrewAtSea,
+  getDockCount,
   getExpeditionEffectiveRisk,
+  getMaxConcurrentExpeditions,
   hasActiveDock,
-  MAX_CONCURRENT_EXPEDITIONS,
 } from '../game/engine';
 import { RESOURCE_META } from '../game/data';
 import type { ExpeditionRouteId, GameState, ResourceKey } from '../game/types';
@@ -42,6 +44,8 @@ export const VoyageModal: React.FC<VoyageModalProps> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<'EXPEDITION' | 'MUSEUM'>('EXPEDITION');
+  const dockCount = getDockCount(state);
+  const maxFleets = getMaxConcurrentExpeditions(state);
   const dockReady = hasActiveDock(state);
   const seaOpen = state.sundalandFlooded;
   const crewAtSea = getCrewAtSea(state.activeExpeditions);
@@ -63,8 +67,15 @@ export const VoyageModal: React.FC<VoyageModalProps> = ({
                 Pelayaran Cadik &amp; Museum
               </h2>
               <p className="text-xs text-slate-400">
-                Ekspedisi selesai:{' '}
+                Armada:{' '}
                 <span className="font-mono tabular-nums text-sky-300 font-semibold">
+                  {state.activeExpeditions.length}/{maxFleets}
+                </span>{' '}
+                <span className="text-slate-500">
+                  ({dockCount} dermaga · {FLEETS_PER_DOCK}/dermaga)
+                </span>{' '}
+                · Selesai:{' '}
+                <span className="font-mono tabular-nums text-slate-200 font-semibold">
                   {state.expeditionsCompleted}
                 </span>{' '}
                 · Artefak:{' '}
@@ -148,7 +159,7 @@ export const VoyageModal: React.FC<VoyageModalProps> = ({
                     <p className="text-slate-300 leading-relaxed">
                       {!seaOpen
                         ? 'Dataran Sundaland belum terpisah menjadi kepulauan. Masuk Era Mesolitikum dan lewati Banjir Besar Sundaland agar lautan terbuka.'
-                        : 'Laut Nusantara sudah terbuka! Dirikan Dermaga Barter di petak pesisir atau tepi sungai untuk memberangkatkan ekspedisi lintas pulau.'}
+                        : `Laut Nusantara sudah terbuka! Dirikan Dermaga Perahu Cadik atau Galangan di petak pesisir — setiap 1 dermaga pantai menampung ${FLEETS_PER_DOCK} armada pelayaran bersamaan.`}
                     </p>
                   </div>
                 </div>
@@ -158,7 +169,7 @@ export const VoyageModal: React.FC<VoyageModalProps> = ({
               {state.activeExpeditions.length > 0 && (
                 <div className="space-y-2.5">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Armada Sedang Berlayar ({state.activeExpeditions.length}/{MAX_CONCURRENT_EXPEDITIONS})
+                    Armada Sedang Berlayar ({state.activeExpeditions.length}/{maxFleets} · {dockCount} Dermaga)
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {state.activeExpeditions.map((exp) => {
@@ -210,7 +221,7 @@ export const VoyageModal: React.FC<VoyageModalProps> = ({
                     const risk = getExpeditionEffectiveRisk(state, route.id);
                     const artifact = ARTIFACT_MAP[route.artifactReward];
                     const hasArtifact = state.unlockedArtifacts.includes(route.artifactReward);
-                    const inFlight = state.activeExpeditions.some((e) => e.routeId === route.id);
+                    const routeFleetCount = state.activeExpeditions.filter((e) => e.routeId === route.id).length;
 
                     return (
                       <div
@@ -221,7 +232,14 @@ export const VoyageModal: React.FC<VoyageModalProps> = ({
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <h4 className="text-sm font-semibold text-slate-100">{route.name}</h4>
-                              <div className="text-[11px] text-slate-400">{route.region}</div>
+                              <div className="text-[11px] text-slate-400">
+                                {route.region}
+                                {routeFleetCount > 0 && (
+                                  <span className="text-sky-300 font-medium">
+                                    {' '}· {routeFleetCount} armada di rute ini
+                                  </span>
+                                )}
+                              </div>
                             </div>
                             <span
                               className={`font-mono tabular-nums text-[11px] px-2 py-0.5 rounded border ${
@@ -271,16 +289,19 @@ export const VoyageModal: React.FC<VoyageModalProps> = ({
 
                         <div className="space-y-1">
                           <button
+                            type="button"
                             disabled={!check.ok}
                             onClick={() => onLaunchExpedition(route.id)}
                             className="w-full min-h-[42px] flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold bg-[#D98A2B] hover:bg-[#E59B3E] disabled:bg-[#242B30] disabled:text-slate-500 text-[#121619] rounded-md transition-colors cursor-pointer disabled:cursor-not-allowed"
                           >
                             <Compass className="w-4 h-4" />
                             <span>
-                              {inFlight ? 'Armada Sedang Berlayar' : `Berangkatkan Cadik (${route.crewRequired} Awak)`}
+                              {routeFleetCount > 0
+                                ? `Kirim Armada Tambahan (${route.crewRequired} Awak)`
+                                : `Berangkatkan Cadik (${route.crewRequired} Awak)`}
                             </span>
                           </button>
-                          {!check.ok && !inFlight && check.reason && (
+                          {!check.ok && check.reason && (
                             <div className="flex items-start gap-1 text-[11px] text-slate-400">
                               <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5 text-amber-400" />
                               <span>{check.reason}</span>

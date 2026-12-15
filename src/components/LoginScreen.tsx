@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
-import { Cloud, Flame, Layers, ShieldCheck } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Check, Cloud, Copy, Flame, Layers, ShieldCheck } from 'lucide-react';
+import { FIREBASE_PROJECT_ID } from '../firebase';
 import { createNewGame } from '../game/engine';
 import { IsometricCanvas } from './IsometricCanvas';
 
@@ -12,6 +13,7 @@ interface LoginScreenProps {
   authReady: boolean;
   authBusy: boolean;
   error: string | null;
+  unauthorizedDomain?: string | null;
   onSignInGoogle: () => Promise<boolean>;
 }
 
@@ -40,8 +42,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   authReady,
   authBusy,
   error,
+  unauthorizedDomain = null,
   onSignInGoogle,
 }) => {
+  const [copiedDomain, setCopiedDomain] = useState(false);
+
+  const handleCopyDomain = async () => {
+    if (!unauthorizedDomain || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(unauthorizedDomain);
+      setCopiedDomain(true);
+      window.setTimeout(() => setCopiedDomain(false), 1800);
+    } catch {
+      // Ignore clipboard permission failures gracefully
+    }
+  };
+
   const backdropWorld = useMemo(() => {
     const world = createNewGame('BERTAHAN');
     return { ...world, tiles: world.tiles.map((t) => ({ ...t, explored: true })) };
@@ -115,9 +131,33 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         {error && (
           <div
             role="alert"
-            className="text-xs px-3.5 py-2.5 rounded-lg border bg-[#2C1719]/90 border-rose-500/50 text-rose-200 leading-snug"
+            className="text-xs px-3.5 py-2.5 rounded-lg border bg-[#2C1719]/90 border-rose-500/50 text-rose-200 leading-snug space-y-2"
           >
-            {error}
+            <p>{error}</p>
+            {unauthorizedDomain && (
+              <div className="pt-1.5 border-t border-rose-500/30 space-y-1.5 text-[11px] text-rose-100/90">
+                <p>
+                  Tambahkan domain berikut di{' '}
+                  <span className="font-semibold text-white">
+                    Firebase Console ({FIREBASE_PROJECT_ID}) → Authentication → Settings → Authorized domains
+                  </span>
+                  :
+                </p>
+                <div className="flex items-center gap-2 bg-[#160D0E] border border-rose-500/40 rounded px-2.5 py-1.5">
+                  <code className="font-mono text-[10.5px] text-amber-200 break-all flex-1 select-all">
+                    {unauthorizedDomain}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyDomain()}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-100 text-[10.5px] font-medium shrink-0 cursor-pointer"
+                  >
+                    {copiedDomain ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedDomain ? 'Tersalin' : 'Salin'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

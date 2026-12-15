@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Compass, Layers, LocateFixed, Map as MapIcon, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { BUILDING_MAP, FAUNA_DATA, WEATHER_META } from '../game/data';
+import { Check, Layers, LocateFixed, Map as MapIcon, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { BUILDING_MAP, FAUNA_DATA } from '../game/data';
 import {
   canExploreTile,
   canPlaceBuilding,
-  getDayPhase,
   getPlacementAdjacencyNotes,
   getTile,
   START_CENTER,
@@ -382,6 +381,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
     camY: number;
   }>({ active: false, initialDist: 0, initialZoom: 1, midX: 0, midY: 0, camX: 0, camY: 0 });
   const hoverTileRef = useRef<{ x: number; y: number } | null>(null);
+  const [overlayMenuOpen, setOverlayMenuOpen] = useState(false);
   const [previewTile, setPreviewTile] = useState<{ x: number; y: number } | null>(null);
   const previewTileRef = useRef<{ x: number; y: number } | null>(null);
   previewTileRef.current = previewTile;
@@ -573,7 +573,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
 
     const boatRoutes: Array<Array<{ x: number; y: number }>> = [];
     if (hasDock && seaTiles.length > 0) {
-      const boatCount = Math.min(5, 1 + (state.activeExpeditions?.length ?? 0));
+      const boatCount = Math.min(10, Math.max(1, 1 + (state.activeExpeditions?.length ?? 0)));
       for (let i = 0; i < boatCount; i++) {
         const seed = seaTiles[Math.floor(((i + 0.5) / boatCount) * seaTiles.length)];
         boatRoutes.push(buildSeaRoute(state.tiles, gs, seed, 6));
@@ -1588,43 +1588,21 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
         }
       }
 
-      // Draw Tribe Settlement Banner Nameplate over central hearth START_CENTER
-      if (interactive && st.identity) {
-        const cxCenter = START_SCREEN.sx;
-        const cyCenter = START_SCREEN.sy;
-        if (cxCenter >= minWX - 90 && cxCenter <= maxWX + 90 && cyCenter >= minWY && cyCenter <= maxWY + 60) {
-          const label = st.identity.tribeName;
-          ctx.save();
-          ctx.font = 'bold 10px "Silkscreen", monospace';
-          const textW = Math.ceil(ctx.measureText(label).width);
-          const boxW = textW + 18;
-          const boxH = 16;
-          const bx = Math.round(cxCenter - boxW / 2);
-          const by = Math.round(cyCenter - 46);
-          ctx.fillStyle = 'rgba(18, 22, 25, 0.88)';
-          ctx.fillRect(bx, by, boxW, boxH);
-          ctx.strokeStyle = st.identity.bannerColor;
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(bx, by, boxW, boxH);
-          ctx.fillStyle = st.identity.bannerColor;
-          ctx.fillRect(bx + 4, by + 4, 6, 8);
-          ctx.fillStyle = '#F8FAFC';
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(label, bx + 13, by + 8.5);
-          ctx.restore();
-        }
-      }
-
       // Draw Animated Pixel Tutorial Beacon above suggested tile
       const tutTarget = tutorialTargetRef.current;
       if (interactive && tutTarget) {
         const tTile = getTile(st.tiles, tutTarget.x, tutTarget.y, gs);
-        if (tTile && tTile.explored) {
+        if (tTile) {
           const sx = (tutTarget.x - tutTarget.y) * HALF_TILE_W;
           const sy = (tutTarget.x + tutTarget.y) * HALF_TILE_H;
           if (sx >= minWX - 60 && sx <= maxWX + 60 && sy >= minWY && sy <= maxWY + 70) {
-            const elevOffset = tTile.elevation === 'tinggi' ? -5 : tTile.elevation === 'rendah' ? 2 : 0;
+            const elevOffset = !tTile.explored
+              ? 0
+              : tTile.elevation === 'tinggi'
+                ? -5
+                : tTile.elevation === 'rendah'
+                  ? 2
+                  : 0;
             const topY = sy + elevOffset;
             const pulseAlpha = 0.4 + Math.sin(tSec * 5) * 0.25;
 
@@ -1804,17 +1782,19 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
         if (mCtx) {
           const mw = mini.width;
           const mh = mini.height;
-          const cell = mw / gs;
-          mCtx.drawImage(derived.minimapCache, 0, 0, mw, mh);
+          if (mw > 0 && mh > 0 && derived.minimapCache.width > 0 && derived.minimapCache.height > 0) {
+            const cell = mw / gs;
+            mCtx.drawImage(derived.minimapCache, 0, 0, mw, mh);
 
-          const centerIso = screenToIso(-cam.x, -cam.y);
-          const halfSpan = Math.max(2.2, Math.min(8, 5.5 / cam.zoom));
-          const vx = (centerIso.x - halfSpan) * cell;
-          const vy = (centerIso.y - halfSpan) * cell;
-          const vs = halfSpan * 2 * cell;
-          mCtx.strokeStyle = '#F5B553';
-          mCtx.lineWidth = 1.5;
-          mCtx.strokeRect(vx, vy, vs, vs);
+            const centerIso = screenToIso(-cam.x, -cam.y);
+            const halfSpan = Math.max(2.2, Math.min(8, 5.5 / cam.zoom));
+            const vx = (centerIso.x - halfSpan) * cell;
+            const vy = (centerIso.y - halfSpan) * cell;
+            const vs = halfSpan * 2 * cell;
+            mCtx.strokeStyle = '#F5B553';
+            mCtx.lineWidth = 1.5;
+            mCtx.strokeRect(vx, vy, vs, vs);
+          }
         }
       }
 
@@ -2036,6 +2016,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
       const mini = minimapCanvasRef.current;
       if (!mini) return;
       const rect = mini.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
       const gx = Math.max(
         0,
         Math.min(state.gridSize - 1, ((clientX - rect.left) / rect.width) * state.gridSize)
@@ -2250,20 +2231,19 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
         </div>
       )}
 
-      {/* Compact Camera Controls & Weather Atmosphere Note */}
+      {/* Compact Camera & Collapsible Map Layer Controls */}
       {interactive && (
         <div
           className={`absolute right-3 bottom-3 sm:right-4 sm:bottom-4 z-10 flex flex-col items-end gap-2 ${
             hideMobileControls || (placingBuilding && previewTile) ? 'hidden md:flex' : 'flex'
           }`}
         >
-          {onChangeOverlay && (
+          {onChangeOverlay && overlayMenuOpen && (
             <div
-              className="flex items-center gap-0.5 bg-[#1C2226]/92 border border-[#2E383F] rounded-lg p-1 shadow-md overflow-x-auto max-w-[calc(100vw-24px)]"
+              className="flex items-center gap-0.5 bg-[#1C2226]/95 border border-[#2E383F] rounded-lg p-1 shadow-xl overflow-x-auto max-w-[calc(100vw-24px)]"
               role="group"
               aria-label="Lapisan overlay peta"
             >
-              <Layers className="w-3.5 h-3.5 text-slate-400 mx-1.5 hidden sm:block shrink-0" />
               {OVERLAY_OPTIONS.map((opt) => {
                 const active = overlayMode === opt.id;
                 const floodHint =
@@ -2273,8 +2253,12 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
                   !state.sundalandFlooded;
                 return (
                   <button
+                    type="button"
                     key={opt.id}
-                    onClick={() => onChangeOverlay(opt.id)}
+                    onClick={() => {
+                      onChangeOverlay(opt.id);
+                      setOverlayMenuOpen(false);
+                    }}
                     className={`px-2 sm:px-2.5 min-h-[34px] sm:min-h-0 sm:py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
                       active
                         ? opt.id === 'ZONA'
@@ -2299,7 +2283,34 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
           )}
 
           <div className="flex items-center gap-0.5 sm:gap-1 bg-[#1C2226]/92 border border-[#2E383F] rounded-lg p-1 shadow-md">
+            {onChangeOverlay && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setOverlayMenuOpen((v) => !v)}
+                  aria-expanded={overlayMenuOpen}
+                  aria-label="Pilih lapisan tampilan peta"
+                  title={`Lapisan peta: ${OVERLAY_OPTIONS.find((o) => o.id === overlayMode)?.label ?? 'Normal'}`}
+                  className={`relative min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 sm:p-2 flex items-center justify-center rounded transition-colors cursor-pointer ${
+                    overlayMenuOpen || overlayMode !== 'NONE'
+                      ? 'bg-[#2A333A] text-[#F5B553]'
+                      : state.floodCountdown !== null &&
+                        state.floodCountdown > 0 &&
+                        !state.sundalandFlooded
+                      ? 'text-sky-300 hover:bg-[#2A333A]'
+                      : 'text-slate-300 hover:text-white hover:bg-[#2A333A]'
+                  }`}
+                >
+                  <Layers className="w-4 h-4" />
+                  {overlayMode !== 'NONE' && (
+                    <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#F5B553]" />
+                  )}
+                </button>
+                <div className="w-px h-4 bg-[#2E383F] mx-0.5" />
+              </>
+            )}
             <button
+              type="button"
               onClick={() => adjustZoom(0.18)}
               title="Perbesar peta"
               className="min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 sm:p-2 flex items-center justify-center text-slate-300 hover:text-white hover:bg-[#2A333A] rounded transition-colors cursor-pointer"
@@ -2310,6 +2321,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
               {zoomDisplay}%
             </span>
             <button
+              type="button"
               onClick={() => adjustZoom(-0.18)}
               title="Perkecil peta"
               className="min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 sm:p-2 flex items-center justify-center text-slate-300 hover:text-white hover:bg-[#2A333A] rounded transition-colors cursor-pointer"
@@ -2318,21 +2330,13 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = React.memo(({
             </button>
             <div className="w-px h-4 bg-[#2E383F] mx-0.5" />
             <button
+              type="button"
               onClick={recenterCamera}
               title="Pusatkan ke desa"
               className="min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 sm:p-2 flex items-center justify-center text-slate-300 hover:text-[#F5B553] hover:bg-[#2A333A] rounded transition-colors cursor-pointer"
             >
               <LocateFixed className="w-4 h-4" />
             </button>
-          </div>
-
-          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-[#1C2226]/85 border border-[#2E383F] rounded-lg text-[11px] text-slate-300">
-            <Compass className="w-3.5 h-3.5 text-[#D98A2B] shrink-0" />
-            <span className="text-[#F5B553] font-medium">{getDayPhase(dayProgress).label}</span>
-            <span className="text-slate-500">·</span>
-            <span>{WEATHER_META[state.weather].name}</span>
-            <span className="text-slate-500">·</span>
-            <span className="text-slate-400">Geser peta: tarik / cubit zoom / WASD</span>
           </div>
         </div>
       )}

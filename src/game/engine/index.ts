@@ -108,6 +108,8 @@ export {
 } from './village';
 export {
   canLaunchExpedition,
+  FLEETS_PER_DOCK,
+  getDockCount,
   getExpeditionEffectiveRisk,
   getMaxConcurrentExpeditions,
   hasActiveDock,

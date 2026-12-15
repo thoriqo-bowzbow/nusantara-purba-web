@@ -110,6 +110,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   const [confirmCloudDeleteSlot, setConfirmCloudDeleteSlot] = useState<CloudSaveSlotId | null>(null);
   const [cloudActionBusy, setCloudActionBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   const cloudSaveMap = useMemo(() => {
     const map = new Map<CloudSaveSlotId, CloudSaveRecord>();
@@ -186,11 +187,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
           <div className="flex items-center justify-between sm:justify-end gap-2.5 bg-[#13181B] border border-[#29333A] rounded-lg px-3 py-2 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              {user.photoURL ? (
+              {user.photoURL && !avatarFailed ? (
                 <img
                   src={user.photoURL}
                   alt={user.displayName || 'Avatar pemain'}
                   referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
                   className="w-8 h-8 rounded-full border border-[#3C4B55] object-cover shrink-0"
                 />
               ) : (

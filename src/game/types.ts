@@ -92,8 +92,11 @@ export interface ClanPreset {
 
 export interface TutorialStepDef {
   step: number;
+  category: string;
   title: string;
+  summary: string;
   instruction: string;
+  details: string[];
   tip: string;
   highlightDock?: 'BUILD' | 'HUNT' | 'TECH' | 'BARTER' | 'END_TURN';
 }
@@ -578,7 +581,7 @@ export interface GameState {
   difficulty: Difficulty;
   timeMode: TimeMode;
   identity: TribeIdentity;
-  tutorialStep: number; // 0..5 active steps, 6 = completed
+  tutorialStep: number; // 0..7 active steps, 8 = completed
   tutorialDismissed: boolean;
   turn: number;
   yearNumeric: number; // negative = SM, positive = M
@@ -604,6 +607,7 @@ export interface GameState {
   gridSize: number;
   tiles: WorldTile[];
   unlockedTechs: string[];
+  newlyUnlockedBuildings: BuildingType[];
   tribes: TribeState[];
   chronicle: ChronicleEntry[];
   activeEvent: ActiveEvent | null;

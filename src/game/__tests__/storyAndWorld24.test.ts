@@ -141,14 +141,14 @@ describe('expanded v2 buildings & infrastructure mechanics', () => {
     expect(getMaxBartersPerTurn(withMarket)).toBe(quotaBase + 1);
     expect(getTribeTradeSpread(withMarket, withMarket.tribes[0])).toBeLessThanOrEqual(spreadBase);
 
-    // Galangan cadik expands max concurrent expeditions
+    // Galangan cadik expands max concurrent expeditions (+2 fleets per coastal dock)
     const expCapBase = getMaxConcurrentExpeditions(base);
     const withShipyard = structuredClone(base);
     withShipyard.tiles = applySundalandFlood(withShipyard.tiles).tiles;
     const coast = withShipyard.tiles.find((t) => t.biome === 'pesisir' && !t.building)!;
     coast.explored = true;
     coast.building = { type: 'galangan_cadik', level: 1, condition: 100, builtTurn: 1 };
-    expect(getMaxConcurrentExpeditions(withShipyard)).toBe(expCapBase + 1);
+    expect(getMaxConcurrentExpeditions(withShipyard)).toBe(expCapBase + 2);
   });
 
   it('widens fog exploration radius when menara_pantau is standing', () => {
