@@ -171,7 +171,7 @@ export async function saveGameToCloud(
     try {
       await updateDoc(saveRef, updatePayload);
     } catch (error) {
-      // Fallback in case slot was deleted from another device after our local cache loaded
+      // Fallback if slot was deleted remotely or holds an incompatible legacy v1 document
       const msg = error instanceof Error ? error.message : String(error);
       if (msg.includes('not-found') || msg.includes('No document to update')) {
         const createPayload = buildCloudSaveWritePayload(
@@ -187,7 +187,30 @@ export async function saveGameToCloud(
           handleFirestoreError(createErr, OperationType.CREATE, savePath);
         }
       } else {
-        handleFirestoreError(error, OperationType.UPDATE, savePath);
+        let replacedLegacy = false;
+        try {
+          const snap = await getDoc(saveRef);
+          if (snap.exists()) {
+            const rawVersion = (snap.data() as { schemaVersion?: unknown }).schemaVersion;
+            if (typeof rawVersion !== 'number' || rawVersion < 2) {
+              await deleteDoc(saveRef);
+              const createPayload = buildCloudSaveWritePayload(
+                user.uid,
+                slotId,
+                state,
+                'create',
+                serverTimestamp()
+              );
+              await setDoc(saveRef, createPayload);
+              replacedLegacy = true;
+            }
+          }
+        } catch {
+          // Fall through to report the original update error
+        }
+        if (!replacedLegacy) {
+          handleFirestoreError(error, OperationType.UPDATE, savePath);
+        }
       }
     }
   } else {
@@ -201,26 +224,34 @@ export async function saveGameToCloud(
     try {
       await setDoc(saveRef, createPayload);
     } catch (error) {
-      // Fallback if slot document already exists remotely (e.g. another tab or undeleted slot)
+      // Fallback if slot document already exists remotely (e.g. another tab or uncleaned legacy v1 slot)
       let recovered = false;
+      let recoveryError: unknown = null;
       try {
         const snap = await getDoc(saveRef);
         if (snap.exists()) {
-          const updatePayload = buildCloudSaveWritePayload(
-            user.uid,
-            slotId,
-            state,
-            'update',
-            serverTimestamp()
-          );
-          await updateDoc(saveRef, updatePayload);
-          recovered = true;
+          const rawVersion = (snap.data() as { schemaVersion?: unknown }).schemaVersion;
+          if (typeof rawVersion !== 'number' || rawVersion < 2) {
+            await deleteDoc(saveRef);
+            await setDoc(saveRef, createPayload);
+            recovered = true;
+          } else {
+            const updatePayload = buildCloudSaveWritePayload(
+              user.uid,
+              slotId,
+              state,
+              'update',
+              serverTimestamp()
+            );
+            await updateDoc(saveRef, updatePayload);
+            recovered = true;
+          }
         }
-      } catch {
-        // Fall through to report original error below
+      } catch (err) {
+        recoveryError = err;
       }
       if (!recovered) {
-        handleFirestoreError(error, OperationType.CREATE, savePath);
+        handleFirestoreError(recoveryError ?? error, OperationType.CREATE, savePath);
       }
     }
   }

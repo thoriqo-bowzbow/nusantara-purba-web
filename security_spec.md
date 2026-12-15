@@ -19,5 +19,5 @@
 8. **Immutable Field Tampering**: Mencoba mengubah `ownerId`, `slotId`, atau `createdAt` saat melakukan `update` save.
 9. **Client Timestamp Forgery**: Mengirim `updatedAt` dengan timestamp palsu (bukan `serverTimestamp()` / `request.time`).
 10. **Value & Type Poisoning**: Mengirim `turn: "999"` (string), `population: 99999` (melebihi batas 500), atau `tribeName` 1000 karakter (melebihi batas 24).
-11. **Array Exhaustion / Invalid Map Shape**: Mengirim `state.tiles` dengan panjang 5000 (bukan 256) atau `state.chronicle` > 60 elemen untuk memicu *Denial of Wallet*.
+11. **Array Exhaustion / Invalid Map Shape**: Mengirim `state.tiles` dengan panjang 5000 (bukan 576) atau `state.chronicle` > 60 elemen untuk memicu *Denial of Wallet*.
 12. **Blanket Collection Enumeration**: Mencoba `list` pada `/users` untuk mengambil daftar seluruh pemain.

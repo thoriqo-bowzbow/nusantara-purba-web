@@ -184,7 +184,7 @@ export function validateAndHydrateGameState(raw: unknown): GameState | null {
   const cleanExpeditions: ActiveExpedition[] = Array.isArray(parsed.activeExpeditions)
     ? parsed.activeExpeditions
         .filter((e): e is ActiveExpedition => Boolean(e && typeof e === 'object' && typeof e.routeId === 'string' && e.routeId in EXPEDITION_ROUTE_MAP))
-        .slice(0, 4)
+        .slice(0, 20)
         .map((e) => {
           const def = EXPEDITION_ROUTE_MAP[e.routeId];
           return {

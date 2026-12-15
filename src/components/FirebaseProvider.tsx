@@ -47,8 +47,44 @@ function extractFirebaseErrorCode(error: unknown): string {
     return (error as { code: string }).code;
   }
   const msg = error instanceof Error ? error.message : String(error);
+  if (msg.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(msg) as { code?: unknown; error?: unknown };
+      if (typeof parsed.code === 'string' && parsed.code.trim()) {
+        return parsed.code.trim();
+      }
+      if (typeof parsed.error === 'string') {
+        const nestedAuth = parsed.error.match(/\((auth\/[a-z0-9-]+)\)/i);
+        if (nestedAuth) return nestedAuth[1];
+        if (/Missing or insufficient permissions|permission-denied/i.test(parsed.error)) {
+          return 'permission-denied';
+        }
+        if (/invalid-argument|exceeds the maximum allowed size/i.test(parsed.error)) {
+          return 'invalid-argument';
+        }
+        if (/unauthenticated/i.test(parsed.error)) {
+          return 'unauthenticated';
+        }
+        if (/unavailable|deadline-exceeded|client is offline|network/i.test(parsed.error)) {
+          return 'unavailable';
+        }
+      }
+    } catch {
+      // ignore malformed JSON
+    }
+  }
   const match = msg.match(/\((auth\/[a-z0-9-]+)\)/i);
-  return match ? match[1] : '';
+  if (match) return match[1];
+  if (/Missing or insufficient permissions|permission-denied/i.test(msg)) {
+    return 'permission-denied';
+  }
+  if (/invalid-argument|exceeds the maximum allowed size/i.test(msg)) {
+    return 'invalid-argument';
+  }
+  if (/unavailable|deadline-exceeded|client is offline/i.test(msg)) {
+    return 'unavailable';
+  }
+  return '';
 }
 
 function formatUserFacingError(error: unknown, fallback: string): string {
@@ -77,12 +113,22 @@ function formatUserFacingError(error: unknown, fallback: string): string {
   ) {
     return 'Browser membatasi penyimpanan sesi di dalam iframe preview. Izinkan cookie pihak ketiga atau buka preview di tab baru.';
   }
+  if (code === 'permission-denied' || /Missing or insufficient permissions/i.test(msg)) {
+    return 'Izin simpan Firestore ditolak (permission-denied). Perbarui & Publish firestore.rules terbaru (peta 24×24) di Firebase Console.';
+  }
+  if (code === 'invalid-argument') {
+    return 'Format atau ukuran data simpanan ditolak Firestore (invalid-argument).';
+  }
+  if (code === 'unauthenticated') {
+    return 'Sesi akun Google berakhir. Silakan keluar lalu masuk kembali.';
+  }
   if (
     code === 'auth/network-request-failed' ||
+    code === 'unavailable' ||
     msg.includes('auth/network-request-failed') ||
     msg.includes('client is offline')
   ) {
-    return 'Koneksi internet terputus. Periksa jaringan lalu coba lagi.';
+    return 'Koneksi ke server Firestore terganggu. Periksa jaringan lalu coba lagi.';
   }
   return code ? `${fallback} (${code})` : fallback;
 }
@@ -102,6 +148,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const profileReadyUidRef = useRef<string | null>(null);
   const existingSlotsRef = useRef<Set<CloudSaveSlotId>>(new Set());
   const syncedSignatureRef = useRef<Partial<Record<CloudSaveSlotId, string>>>({});
+  const hydratePromiseRef = useRef<Promise<void> | null>(null);
   const inFlightSaveRef = useRef<Promise<void> | null>(null);
   const autoSavePausedRef = useRef(false);
 
@@ -113,34 +160,41 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setCloudLoading(true);
     setCloudError(null);
     autoSavePausedRef.current = false;
-    try {
-      if (profileReadyUidRef.current !== signedInUser.uid) {
-        await ensureUserProfile(signedInUser);
-        profileReadyUidRef.current = signedInUser.uid;
+    const task = (async () => {
+      try {
+        if (profileReadyUidRef.current !== signedInUser.uid) {
+          await ensureUserProfile(signedInUser);
+          profileReadyUidRef.current = signedInUser.uid;
+        }
+        const { records, legacyClearedCount: cleared } = await listCloudSavesWithCleanup(signedInUser.uid);
+        if (cleared > 0) {
+          setLegacyClearedCount(cleared);
+        }
+        setCloudSaves(records);
+        existingSlotsRef.current = new Set(records.map((r) => r.slotId));
+        const sigMap: Partial<Record<CloudSaveSlotId, string>> = {};
+        for (const rec of records) {
+          sigMap[rec.slotId] = computeCloudSaveSignature(rec.state);
+        }
+        syncedSignatureRef.current = sigMap;
+        if (records.length > 0) {
+          const latest = [...records].sort((a, b) => b.updatedAtMs - a.updatedAtMs)[0];
+          setActiveSlotIdState(latest.slotId);
+        } else {
+          setActiveSlotIdState('slot-1');
+        }
+      } catch (error) {
+        setCloudError(
+          formatUserFacingError(error, 'Gagal memuat data simpanan cloud. Periksa koneksi lalu coba lagi.')
+        );
+      } finally {
+        setCloudLoading(false);
       }
-      const { records, legacyClearedCount: cleared } = await listCloudSavesWithCleanup(signedInUser.uid);
-      if (cleared > 0) {
-        setLegacyClearedCount(cleared);
-      }
-      setCloudSaves(records);
-      existingSlotsRef.current = new Set(records.map((r) => r.slotId));
-      const sigMap: Partial<Record<CloudSaveSlotId, string>> = {};
-      for (const rec of records) {
-        sigMap[rec.slotId] = computeCloudSaveSignature(rec.state);
-      }
-      syncedSignatureRef.current = sigMap;
-      if (records.length > 0) {
-        const latest = [...records].sort((a, b) => b.updatedAtMs - a.updatedAtMs)[0];
-        setActiveSlotIdState(latest.slotId);
-      } else {
-        setActiveSlotIdState('slot-1');
-      }
-    } catch (error) {
-      setCloudError(
-        formatUserFacingError(error, 'Gagal memuat data simpanan cloud. Periksa koneksi lalu coba lagi.')
-      );
-    } finally {
-      setCloudLoading(false);
+    })();
+    hydratePromiseRef.current = task;
+    await task;
+    if (hydratePromiseRef.current === task) {
+      hydratePromiseRef.current = null;
     }
   }, []);
 
@@ -226,7 +280,14 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         autoSavePausedRef.current = false;
       }
 
-      // Serialize concurrent writes cleanly to prevent race conditions
+      // Wait for initial cloud hydration and any in-flight write to avoid create/update races
+      if (hydratePromiseRef.current) {
+        try {
+          await hydratePromiseRef.current;
+        } catch {
+          // proceed and let ensureUserProfile below retry cleanly
+        }
+      }
       if (inFlightSaveRef.current) {
         try {
           await inFlightSaveRef.current;

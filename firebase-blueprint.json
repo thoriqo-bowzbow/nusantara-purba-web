@@ -111,7 +111,7 @@
         },
         "state": {
           "type": "object",
-          "description": "Native Firestore Map berisi seluruh GameState tervalidasi (peta 256 petak 16x16, sumber daya, teknologi, suku, kronik)."
+          "description": "Native Firestore Map berisi seluruh GameState tervalidasi (peta 576 petak 24x24, sumber daya, teknologi, suku, kronik)."
         },
         "createdAt": {
           "type": "string",
