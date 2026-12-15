@@ -40,7 +40,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               Permainan mengalami gangguan sementara. Progres peradabanmu tetap aman di Cloud — silakan muat ulang halaman untuk melanjutkan.
             </p>
             {this.state.errorMessage && (
-              <div className="text-[11px] font-mono text-slate-400 bg-[#12171A] border border-[#263038] rounded-md p-2.5 break-words">
+              <div className="select-text text-[11px] font-mono text-slate-400 bg-[#12171A] border border-[#263038] rounded-md p-2.5 break-words">
                 {this.state.errorMessage}
               </div>
             )}
