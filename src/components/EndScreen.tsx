@@ -1,7 +1,14 @@
 import React from 'react';
 import { Award, Download, RotateCcw, Skull } from 'lucide-react';
 import { CLAN_MAP, ERA_MAP, TECHNOLOGIES } from '../game/data';
-import { ARCHAEOLOGY_SITES, ARTIFACTS, DOCTRINE_MAP, formatYear, VICTORY_META } from '../game/engine';
+import {
+  ARCHAEOLOGY_SITES,
+  ARTIFACTS,
+  DOCTRINE_MAP,
+  formatYear,
+  STORY_CHAPTERS,
+  VICTORY_META,
+} from '../game/engine';
 import { downloadPrasastiPng } from '../game/prasastiExport';
 import { GameState } from '../game/types';
 import { ClanEmblem } from './ClanEmblem';
@@ -97,14 +104,34 @@ export const EndScreen: React.FC<EndScreenProps> = ({
             </div>
           </div>
           <div>
-            <div className="text-slate-400 font-sans">Perburuan Sukses</div>
-            <div className="text-slate-100 font-semibold mt-0.5">{state.stats.huntsWon}</div>
+            <div className="text-slate-400 font-sans">Babak Hikayat</div>
+            <div className="text-[#FDE68A] font-semibold mt-0.5">
+              {state.story?.completedChapters?.length ?? 0}/{STORY_CHAPTERS.length}
+            </div>
           </div>
           <div>
             <div className="text-slate-400 font-sans">Barter Selesai</div>
             <div className="text-slate-100 font-semibold mt-0.5">{state.stats.bartersCompleted}</div>
           </div>
         </div>
+
+        {(state.story?.titles?.length ?? 0) > 0 && (
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Gelar Warisan Hikayat
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {state.story.titles.map((title) => (
+                <span
+                  key={title}
+                  className="text-xs px-2.5 py-1 rounded-md bg-[#231D14] border border-[#F5B553]/50 text-[#FDE68A] font-medium"
+                >
+                  {title}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         {adoptedDoctrines.length > 0 && (
           <div className="space-y-1.5">
@@ -115,7 +142,7 @@ export const EndScreen: React.FC<EndScreenProps> = ({
               {adoptedDoctrines.map((name) => (
                 <span
                   key={name}
-                  className="text-xs px-2.5 py-1 rounded-full bg-[#242B30] border border-[#D98A2B]/45 text-amber-200"
+                  className="text-xs px-2.5 py-1 rounded-md bg-[#242B30] border border-[#D98A2B]/45 text-amber-200"
                 >
                   {name}
                 </span>

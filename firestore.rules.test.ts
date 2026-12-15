@@ -69,8 +69,8 @@ const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
   },
   {
     id: 11,
-    name: 'Array exhaustion blocked via strict tiles.size() == 256 and chronicle.size() <= 60',
-    requiredRuleGate: /st\.tiles\.size\(\) == 256[\s\S]*st\.chronicle\.size\(\) <= 60/,
+    name: 'Array exhaustion blocked via strict tiles.size() == 576 and chronicle.size() <= 60',
+    requiredRuleGate: /st\.tiles\.size\(\) == 576[\s\S]*st\.chronicle\.size\(\) <= 60/,
   },
   {
     id: 12,

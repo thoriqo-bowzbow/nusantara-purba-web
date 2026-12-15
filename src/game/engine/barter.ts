@@ -50,6 +50,7 @@ export function getTribeTradeSpread(state: GameState, tribe: TribeState): number
 
   if (state.unlockedTechs.includes('rakit_bambu')) spread -= 0.07;
   if (state.tiles.some((t) => t.building?.type === 'dermaga_barter')) spread -= 0.1;
+  if (state.tiles.some((t) => t.building?.type === 'pasar_barter')) spread -= 0.08;
 
   // Floor strictly above 1.0 so round-trip barter on the same tribe can never profit
   return Math.round(Math.max(1.05, spread) * 100) / 100;
@@ -90,6 +91,8 @@ export function evaluateBarterDeal(
   const alreadyBarteredTribe = state.barteredTribeIdsThisTurn.includes(tribe.id);
   const eligibleBonus = !alreadyBarteredTribe && effectiveOffer >= MIN_BARTER_VALUE_FOR_BONUS;
   const manikBonus = eligibleBonus && state.unlockedArtifacts?.includes('manik_buni') ? 1 : 0;
+  const aksaraRepBonus =
+    eligibleBonus && state.tiles.some((t) => t.building?.type === 'balai_aksara') ? 2 : 0;
 
   if (hasDuplicate) {
     return {
@@ -129,7 +132,7 @@ export function evaluateBarterDeal(
       ratio,
       verdict: 'MENGUNTUNGKAN',
       accepted: true,
-      repGain: eligibleBonus ? 6 + manikBonus : 0,
+      repGain: eligibleBonus ? 6 + manikBonus + aksaraRepBonus : 0,
       knowledgeGain: eligibleBonus ? 2 : 0,
       grantsCulturalBonus: eligibleBonus,
     };
@@ -142,7 +145,7 @@ export function evaluateBarterDeal(
       ratio,
       verdict: 'ADIL',
       accepted: true,
-      repGain: eligibleBonus ? 3 + manikBonus : 0,
+      repGain: eligibleBonus ? 3 + manikBonus + aksaraRepBonus : 0,
       knowledgeGain: eligibleBonus ? 2 : 0,
       grantsCulturalBonus: eligibleBonus,
     };
@@ -345,7 +348,8 @@ export function estimateGiftRepBoost(
 ): number {
   const amount = getGiftAmount(resourceKey);
   const raw = Math.round(getTribeItemValuation(state, tribe, resourceKey) * amount * 0.45);
-  return Math.max(6, Math.min(20, raw));
+  const aksaraBonus = state.tiles.some((t) => t.building?.type === 'balai_aksara') ? 2 : 0;
+  return Math.max(6, Math.min(22, raw + aksaraBonus));
 }
 
 export function sendDiplomacyGift(

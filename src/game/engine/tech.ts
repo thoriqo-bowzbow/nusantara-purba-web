@@ -7,6 +7,7 @@ import type {
   GameState,
 } from '../types';
 import { FLOOD_COUNTDOWN_TURNS, formatYear, nextId } from './core';
+import { buildEpilogCutscene, canAdvanceFromEra } from './story';
 
 export function canResearchTech(state: GameState, techId: string): { ok: boolean; reason?: string } {
   const tech = TECH_MAP[techId];
@@ -15,6 +16,12 @@ export function canResearchTech(state: GameState, techId: string): { ok: boolean
   for (const pre of tech.prerequisites) {
     if (!state.unlockedTechs.includes(pre)) {
       return { ok: false, reason: `Perlu menguasai ${TECH_MAP[pre]?.name ?? pre} lebih dulu.` };
+    }
+  }
+  if (tech.advancesToEra && ERA_MAP[tech.advancesToEra].order > ERA_MAP[state.era].order) {
+    const trialCheck = canAdvanceFromEra(state, state.era);
+    if (!trialCheck.ok) {
+      return { ok: false, reason: trialCheck.reason };
     }
   }
   if (state.resources.pengetahuan < tech.cost) {
@@ -41,6 +48,7 @@ export function researchTech(
   let newSeason = state.season;
   let newWeather = state.weather;
   let newForecast = state.weatherForecast;
+  let nextStory = state.story;
 
   const logs: ChronicleEntry[] = [
     {
@@ -55,6 +63,7 @@ export function researchTech(
 
   let eraAdvanced: EraId | undefined;
   if (tech.advancesToEra && ERA_MAP[tech.advancesToEra].order > ERA_MAP[state.era].order) {
+    const previousEra = state.era;
     newEra = tech.advancesToEra;
     eraAdvanced = newEra;
 
@@ -156,6 +165,18 @@ export function researchTech(
       };
     }
 
+    nextStory = {
+      ...state.story,
+      eraEnteredTurn: state.turn,
+      activeChapterId: null,
+      pendingCutscene: buildEpilogCutscene(
+        { ...state, yearNumeric: newYear, unlockedTechs: newUnlocked },
+        previousEra,
+        newEra
+      ),
+      queuedPrologEra: newEra,
+    };
+
     logs.unshift({
       id: nextId('log'),
       turn: state.turn,
@@ -179,6 +200,7 @@ export function researchTech(
       resources: newResources,
       unlockedTechs: newUnlocked,
       activeEvent,
+      story: nextStory,
       chronicle: [...logs, ...state.chronicle].slice(0, 60),
     },
     eraAdvanced,

@@ -100,6 +100,46 @@ export function getPlacementAdjacencyNotes(
       notes.push('+3 Bijih & Perunggu (dekat Galian Batu)');
     }
   }
+  if (buildingType === 'balai_tabib') {
+    notes.push('+3 Kesehatan/musim & sembuhkan 1 luka otomatis');
+    if (neighbors.some((n) => n.biome === 'hutan_purba') || tile.biome === 'hutan_purba') {
+      notes.push('+1 Herbal (berbatasan Hutan Purba)');
+    }
+  }
+  if (buildingType === 'menara_pantau') {
+    notes.push('Buka kabut peta selebar 3,5 petak · +7 Pertahanan');
+  }
+  if (buildingType === 'jembatan_bambu') {
+    notes.push('Warga bisa menyeberangi sungai · +2 hasil bangunan tepi sungai');
+  }
+  if (buildingType === 'tambak_garam') {
+    if (neighbors.some((n) => n.building?.type === 'pengasapan')) {
+      notes.push('+2 Pangan Awet (sinergi Para-Para Pengasapan)');
+    }
+  }
+  if (buildingType === 'kandang_ternak') {
+    const farms = neighbors.filter((n) => n.building?.type === 'ladang_padi').length;
+    if (farms > 0) {
+      notes.push(`Pupuk alami untuk ${farms} Ladang Padi sekitar (+2 Pangan/ladang)`);
+    }
+  }
+  if (buildingType === 'saluran_irigasi') {
+    const farms = neighbors.filter((n) => n.building?.type === 'ladang_padi').length;
+    notes.push(
+      farms > 0
+        ? `Mengairi ${farms} Ladang Padi sekitar (+3 Pangan & jaga kesuburan)`
+        : 'Dekatkan dengan Ladang Padi agar memberi +3 Pangan & tahan kemarau'
+    );
+  }
+  if (buildingType === 'pasar_barter') {
+    notes.push('+1 kuota barter/musim & -8% margin tukar suku');
+  }
+  if (buildingType === 'galangan_cadik') {
+    notes.push('+1 slot ekspedisi, -12% risiko badai & -1 musim durasi');
+  }
+  if (buildingType === 'balai_aksara') {
+    notes.push('+10 Pengetahuan/musim & +2 Reputasi tiap diplomasi');
+  }
   return notes;
 }
 
@@ -153,6 +193,7 @@ export function placeBuilding(
     newResources[rk] = Math.max(0, newResources[rk] - (val ?? 0));
   }
 
+  const revealRadius = buildingType === 'menara_pantau' ? 3.5 : 1.8;
   const newTiles = state.tiles.map((t) => {
     const dist = Math.hypot(t.x - x, t.y - y);
     if (t.x === x && t.y === y) {
@@ -167,7 +208,7 @@ export function placeBuilding(
         },
       };
     }
-    if (!t.explored && dist <= 1.8) {
+    if (!t.explored && dist <= revealRadius) {
       return { ...t, explored: true };
     }
     return t;
@@ -652,7 +693,13 @@ export function getBuildingRepairCost(
   condition: number
 ): { resource: ResourceKey; amount: number; laborCost: number } | null {
   if (condition >= 100) return null;
-  const isStone = type === 'punden_berundak' || type === 'tambang_galian' || type === 'tungku_perundagian';
+  const isStone =
+    type === 'punden_berundak' ||
+    type === 'tambang_galian' ||
+    type === 'tungku_perundagian' ||
+    type === 'saluran_irigasi' ||
+    type === 'balai_aksara' ||
+    type === 'benteng_kayu';
   const amount = Math.max(2, Math.ceil((100 - condition) / 18));
   return { resource: isStone ? 'batu' : 'kayu', amount, laborCost: 1 };
 }

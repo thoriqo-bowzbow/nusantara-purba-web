@@ -72,9 +72,9 @@ service cloud.firestore {
       return st is map
         && st.keys().hasAll(['gridSize', 'tiles', 'resources', 'tribes', 'unlockedTechs', 'chronicle'])
         && st.gridSize is int
-        && st.gridSize == 16
+        && st.gridSize == 24
         && st.tiles is list
-        && st.tiles.size() == 256
+        && st.tiles.size() == 576
         && st.tiles[0] is map
         && st.resources is map
         && st.tribes is list

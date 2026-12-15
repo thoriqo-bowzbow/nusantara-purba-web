@@ -30,6 +30,7 @@ import {
   maybeGenerateEvent,
   resolveHistoricalEvent,
   resolveTurn,
+  START_CENTER,
   TOTAL_ERA_EVENT_COUNT,
   validateAndHydrateGameState,
 } from '../engine';
@@ -45,7 +46,7 @@ describe('v2 upgrades: sites, doctrines, expeditions, events, victories & save m
     for (const t of siteTiles) {
       expect(t.explored).toBe(false);
       expect(t.floodRisk).toBe(false);
-      expect(Math.hypot(t.x - 7, t.y - 7)).toBeGreaterThan(4.0);
+      expect(Math.hypot(t.x - START_CENTER.x, t.y - START_CENTER.y)).toBeGreaterThan(4.5);
     }
 
     const target = siteTiles[0];
@@ -90,7 +91,7 @@ describe('v2 upgrades: sites, doctrines, expeditions, events, victories & save m
 
     // Storage bonus with penjaga_pantai on lumbung_pangan
     const stStorage = createNewGame('BERTAHAN');
-    const centerNeighbor = getTile(stStorage.tiles, 7, 8)!;
+    const centerNeighbor = getTile(stStorage.tiles, START_CENTER.x, START_CENTER.y + 1)!;
     centerNeighbor.building = { type: 'lumbung_pangan', level: 1, condition: 100, builtTurn: 1 };
     const capBefore = getStorageCapacity(stStorage.tiles, stStorage);
     stStorage.era = 'MESOLITIKUM';
@@ -137,7 +138,7 @@ describe('v2 upgrades: sites, doctrines, expeditions, events, victories & save m
     expect(canLaunchExpedition(state, 'suwarnadwipa').ok).toBe(false);
 
     // Place a dock and launch
-    const dockTile = getTile(state.tiles, 7, 8)!;
+    const dockTile = getTile(state.tiles, START_CENTER.x, START_CENTER.y + 1)!;
     dockTile.biome = 'pesisir';
     dockTile.explored = true;
     dockTile.building = { type: 'dermaga_barter', level: 1, condition: 100, builtTurn: 1 };
@@ -213,15 +214,15 @@ describe('v2 upgrades: sites, doctrines, expeditions, events, victories & save m
   it('evaluates all 3 victory paths (MONUMEN, MARITIM, LUMBUNG)', () => {
     // MONUMEN
     const sMon = createNewGame('BERTAHAN');
-    getTile(sMon.tiles, 7, 8)!.building = { type: 'pendopo_kedatuan', level: 1, condition: 100, builtTurn: 1 };
-    getTile(sMon.tiles, 8, 7)!.building = { type: 'punden_berundak', level: 1, condition: 100, builtTurn: 1 };
+    getTile(sMon.tiles, START_CENTER.x, START_CENTER.y + 1)!.building = { type: 'pendopo_kedatuan', level: 1, condition: 100, builtTurn: 1 };
+    getTile(sMon.tiles, START_CENTER.x + 1, START_CENTER.y)!.building = { type: 'punden_berundak', level: 1, condition: 100, builtTurn: 1 };
     sMon.discoveredSites = ['ceruk_maros', 'bukit_kerang'];
     sMon.unlockedArtifacts = ['nekara_pejeng'];
     expect(evaluateVictory(sMon)).toBe('MONUMEN');
 
     // MARITIM
     const sMar = createNewGame('BERTAHAN');
-    getTile(sMar.tiles, 7, 8)!.building = { type: 'dermaga_barter', level: 1, condition: 100, builtTurn: 1 };
+    getTile(sMar.tiles, START_CENTER.x, START_CENTER.y + 1)!.building = { type: 'dermaga_barter', level: 1, condition: 100, builtTurn: 1 };
     sMar.tribes = sMar.tribes.map((t) => ({ ...t, reputation: MARITIM_REP_TARGET }));
     sMar.expeditionsCompleted = MARITIM_EXPEDITION_TARGET;
     expect(evaluateVictory(sMar)).toBe('MARITIM');

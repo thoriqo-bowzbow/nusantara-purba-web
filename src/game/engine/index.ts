@@ -34,7 +34,34 @@ export {
   MAX_BUILDING_LEVEL,
   MIN_BARTER_VALUE_FOR_BONUS,
   nextId,
+  START_CENTER,
 } from './core';
+export {
+  COUNCIL_MAP,
+  COUNCIL_MEMBERS,
+  ERA_PROLOG_SCRIPTS,
+  ERA_TO_GRAND_EPOCH,
+  GRAND_EPOCH_MAP,
+  GRAND_EPOCHS,
+  interpolateStoryText,
+  STORY_CHAPTER_MAP,
+  STORY_CHAPTERS,
+  ZONE_META,
+} from '../storyData';
+export {
+  buildEpilogCutscene,
+  buildPrologCutscene,
+  canAdvanceFromEra,
+  canAffordStoryChoice,
+  createInitialStoryState,
+  dismissStoryCutscene,
+  evaluateEraTrial,
+  getEraChapters,
+  getEraCouncilWithLineage,
+  getNextPendingChapter,
+  maybeTriggerStoryChapter,
+  resolveStoryChapter,
+} from './story';
 export {
   applySundalandFlood,
   applySundalandFloodWave,
@@ -82,7 +109,9 @@ export {
 export {
   canLaunchExpedition,
   getExpeditionEffectiveRisk,
+  getMaxConcurrentExpeditions,
   hasActiveDock,
+  hasShipyard,
   launchExpedition,
   MAX_CONCURRENT_EXPEDITIONS,
   resolveExpeditionsForTurn,

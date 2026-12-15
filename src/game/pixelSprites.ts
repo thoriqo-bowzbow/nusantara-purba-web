@@ -116,7 +116,8 @@ export function drawIsoTile(
   era: EraId,
   isHovered: boolean,
   isSelected: boolean,
-  canExplore = false
+  canExplore = false,
+  hasFootpath = false
 ) {
   const hw = TILE_W / 2;
   const hh = TILE_H / 2;
@@ -252,6 +253,19 @@ export function drawIsoTile(
     px(ctx, cx + 2, topY - 9, 10, 9, '#484D52');
     px(ctx, cx - 6, topY - 13, 3, 2, '#D98A2B'); // Copper/tin ore gleam
     px(ctx, cx + 5, topY - 6, 2, 2, '#38BDF8'); // Obsidian/mineral glint
+  }
+
+  // Subtle trodden village dirt trail dots connecting nearby structures
+  if (
+    hasFootpath &&
+    !tile.building &&
+    tile.biome !== 'laut' &&
+    tile.biome !== 'sungai' &&
+    tile.biome !== 'tambang_batu'
+  ) {
+    px(ctx, cx - 6, topY - 1, 5, 2, 'rgba(176, 144, 96, 0.55)');
+    px(ctx, cx + 1, topY + 2, 5, 2, 'rgba(160, 128, 84, 0.50)');
+    px(ctx, cx - 2, topY + 4, 3, 2, 'rgba(196, 164, 114, 0.45)');
   }
 
   // Draw lush pixel trees if Hutan Purba and no building
@@ -618,6 +632,191 @@ export function drawBuildingSprite(
       px(ctx, cx + 16, by - 9, 3, 1, '#D98A2B');
       break;
     }
+
+    case 'balai_tabib': {
+      // Bamboo herbalist pavilion with drying herb bundles & stone mortar
+      px(ctx, cx - 15, by - 6, 30, 8, '#6B4C35');
+      px(ctx, cx - 13, by - 16, 26, 11, '#3B2C20');
+      // Bamboo posts
+      px(ctx, cx - 13, by - 18, 2, 13, '#C2A86B');
+      px(ctx, cx + 11, by - 18, 2, 13, '#C2A86B');
+      // Leaf-thatched pitched roof
+      px(ctx, cx - 17, by - 21, 34, 5, '#3E7A4B');
+      px(ctx, cx - 13, by - 25, 26, 5, '#4E945D');
+      px(ctx, cx - 8, by - 28, 16, 4, '#66B075');
+      // Hanging dried medicinal herbs & warm lantern
+      px(ctx, cx - 9, by - 15, 3, 5, '#84CC16');
+      px(ctx, cx - 4, by - 15, 3, 4, '#22C55E');
+      px(ctx, cx + 4, by - 15, 3, 5, '#D97706');
+      const glow = Math.floor(time * 5) % 2;
+      px(ctx, cx + 1, by - 13, 3, 3, glow ? '#FDE047' : '#F59E0B');
+      // Stone lumpang mortar in front
+      px(ctx, cx + 9, by - 4, 6, 5, '#788088');
+      px(ctx, cx + 11, by - 7, 2, 4, '#9CA3AF');
+      break;
+    }
+
+    case 'menara_pantau': {
+      // Tall stilted timber watchtower with lookout deck & signal brazier
+      px(ctx, cx - 9, by - 24, 3, 25, '#6B4423');
+      px(ctx, cx + 6, by - 24, 3, 25, '#6B4423');
+      px(ctx, cx - 7, by - 13, 14, 2, '#8B5A2B');
+      px(ctx, cx - 7, by - 6, 14, 2, '#8B5A2B');
+      // Lookout platform & railings
+      px(ctx, cx - 12, by - 26, 24, 4, '#9A6D44');
+      px(ctx, cx - 12, by - 31, 2, 6, '#7A5432');
+      px(ctx, cx + 10, by - 31, 2, 6, '#7A5432');
+      px(ctx, cx - 11, by - 31, 22, 2, '#B68553');
+      // Small thatch canopy
+      px(ctx, cx - 13, by - 39, 26, 4, '#8A673B');
+      px(ctx, cx - 9, by - 42, 18, 4, '#A67E4A');
+      // Signal torch flame
+      const f = Math.floor(time * 7) % 2;
+      px(ctx, cx - 2, by - 35, 4, 4, '#EA580C');
+      px(ctx, cx - 1, by - 37 - f, 2, 3, '#FEF08A');
+      break;
+    }
+
+    case 'jembatan_bambu': {
+      // Lashed bamboo arch footbridge spanning across river tiles
+      // Submerged support pilings
+      px(ctx, cx - 14, by - 2, 3, 9, '#5C3D24');
+      px(ctx, cx + 11, by - 2, 3, 9, '#5C3D24');
+      px(ctx, cx - 2, by - 3, 4, 10, '#6E4B2E');
+      // Arched bamboo plank deck
+      px(ctx, cx - 20, by - 5, 40, 6, '#B99252');
+      px(ctx, cx - 16, by - 8, 32, 5, '#D1AB66');
+      for (let i = -16; i <= 14; i += 4) {
+        px(ctx, cx + i, by - 8, 2, 6, '#8F6A34');
+      }
+      // Side bamboo rope handrails
+      px(ctx, cx - 18, by - 13, 36, 2, '#E2C282');
+      px(ctx, cx - 16, by - 13, 2, 7, '#A67C41');
+      px(ctx, cx - 1, by - 14, 2, 8, '#A67C41');
+      px(ctx, cx + 14, by - 13, 2, 7, '#A67C41');
+      break;
+    }
+
+    case 'tambak_garam': {
+      // Terraced coastal brine evaporation ponds + sparkling white salt mounds
+      px(ctx, cx - 18, by - 7, 36, 13, '#7C684C');
+      // Brine basins
+      px(ctx, cx - 15, by - 5, 13, 8, '#38BDF8');
+      px(ctx, cx + 2, by - 5, 13, 8, '#7DD3FC');
+      // Sparkling white salt crystals & harvest mound
+      const glint = Math.floor(time * 4) % 2;
+      px(ctx, cx - 12, by - 3, 6, 4, '#F8FAFC');
+      px(ctx, cx + 5, by - 6, 7, 5, '#F1F5F9');
+      px(ctx, cx + 7, by - 8, 3, 3, glint ? '#FFFFFF' : '#E2E8F0');
+      // Drying rack awning
+      px(ctx, cx - 16, by - 14, 12, 3, '#A67E4A');
+      px(ctx, cx - 15, by - 12, 2, 7, '#7A5432');
+      px(ctx, cx - 6, by - 12, 2, 7, '#7A5432');
+      break;
+    }
+
+    case 'kandang_ternak': {
+      // Bamboo livestock corral with thatched shelter & domesticated banteng/pig silhouettes
+      // Bamboo fence enclosure
+      px(ctx, cx - 18, by - 4, 36, 2, '#B68A4C');
+      px(ctx, cx - 18, by + 2, 36, 2, '#9A703A');
+      for (let i = -18; i <= 16; i += 6) {
+        px(ctx, cx + i, by - 7, 2, 11, '#855E2E');
+      }
+      // Corner thatched lean-to shelter
+      px(ctx, cx - 16, by - 16, 15, 5, '#8A673B');
+      px(ctx, cx - 14, by - 19, 11, 4, '#A67E4A');
+      px(ctx, cx - 15, by - 11, 2, 9, '#6B4423');
+      px(ctx, cx - 4, by - 11, 2, 9, '#6B4423');
+      // Animated livestock inside corral
+      const sway = Math.round(Math.sin(time * 2.2) * 1.5);
+      px(ctx, cx + 1 + sway, by - 8, 9, 5, '#5C3A28');
+      px(ctx, cx + 8 + sway, by - 9, 4, 4, '#3E2723');
+      px(ctx, cx + 10 + sway, by - 11, 2, 2, '#EFEBE9');
+      px(ctx, cx + 2 + sway, by - 3, 2, 3, '#D7CCC8');
+      px(ctx, cx + 7 + sway, by - 3, 2, 3, '#D7CCC8');
+      break;
+    }
+
+    case 'saluran_irigasi': {
+      // Stone-lined Subak water sluice gate with animated flowing turquoise channel
+      px(ctx, cx - 18, by - 6, 36, 11, '#6C757D');
+      px(ctx, cx - 16, by - 4, 32, 7, '#1D7494');
+      const flow = Math.round((time * 12) % 8);
+      px(ctx, cx - 14 + flow, by - 2, 7, 2, '#7DD3FC');
+      px(ctx, cx - 2 + (flow % 6), by + 1, 8, 2, '#BAE6FD');
+      // Timber sluice gate arch
+      px(ctx, cx - 5, by - 17, 3, 16, '#7A5432');
+      px(ctx, cx + 3, by - 17, 3, 16, '#7A5432');
+      px(ctx, cx - 7, by - 18, 15, 3, '#A6784B');
+      px(ctx, cx - 2, by - 14, 5, 7, '#C2945B');
+      break;
+    }
+
+    case 'pasar_barter': {
+      // Vibrant Nusantara barter market with twin woven canopies & stacked trade wares
+      px(ctx, cx - 20, by - 4, 40, 8, '#7A6855');
+      // Left stall (terracotta awning)
+      px(ctx, cx - 18, by - 18, 16, 5, '#B24B34');
+      px(ctx, cx - 16, by - 21, 12, 4, '#D66549');
+      px(ctx, cx - 17, by - 13, 2, 11, '#7A5432');
+      px(ctx, cx - 4, by - 13, 2, 11, '#7A5432');
+      // Right stall (amber/gold awning)
+      px(ctx, cx + 2, by - 17, 16, 5, '#C88024');
+      px(ctx, cx + 4, by - 20, 12, 4, '#E8A543');
+      px(ctx, cx + 3, by - 12, 2, 10, '#7A5432');
+      px(ctx, cx + 16, by - 12, 2, 10, '#7A5432');
+      // Trade crates, ceramic jars & clan flag
+      px(ctx, cx - 14, by - 8, 5, 5, '#D98A2B');
+      px(ctx, cx - 8, by - 7, 4, 4, '#CBD5E1');
+      px(ctx, cx + 6, by - 8, 5, 5, '#38BDF8');
+      px(ctx, cx + 12, by - 7, 4, 4, '#F5B553');
+      px(ctx, cx - 1, by - 27, 2, 18, '#B89F74');
+      px(ctx, cx + 1, by - 27, 6, 4, bannerColor);
+      break;
+    }
+
+    case 'galangan_cadik': {
+      // Coastal Austronesian shipyard with timber slipway, outrigger hull cradle & gantry
+      // Timber pier & slipway rails
+      px(ctx, cx - 20, by - 5, 40, 8, '#734F31');
+      px(ctx, cx - 18, by - 3, 36, 4, '#926742');
+      // Half-built outrigger boat hull on drydock cradles
+      px(ctx, cx - 12, by - 11, 24, 6, '#5C371E');
+      px(ctx, cx - 9, by - 13, 18, 4, '#8A5632');
+      px(ctx, cx + 11, by - 14, 4, 5, '#5C371E'); // prow
+      px(ctx, cx - 10, by - 5, 20, 2, '#D1AB66'); // cadik beam
+      // Timber hoist frame & sailcloth roll
+      px(ctx, cx - 15, by - 28, 3, 23, '#6B4423');
+      px(ctx, cx - 15, by - 28, 16, 3, '#8B5A2B');
+      px(ctx, cx - 1, by - 25, 2, 11, '#E2D4B7');
+      px(ctx, cx + 10, by - 24, 2, 18, '#C2A878');
+      px(ctx, cx + 12, by - 24, 7, 5, bannerColor);
+      break;
+    }
+
+    case 'balai_aksara': {
+      // Carved stone-base scriptorium pavilion with lontar racks & glowing inscription stele
+      px(ctx, cx - 18, by - 6, 36, 8, '#7A838B');
+      px(ctx, cx - 15, by - 10, 30, 5, '#96A0A9');
+      // Open carved library columns
+      px(ctx, cx - 13, by - 21, 26, 11, '#2D211B');
+      px(ctx, cx - 13, by - 21, 3, 12, '#B6803A');
+      px(ctx, cx + 10, by - 21, 3, 12, '#B6803A');
+      // Lontar manuscript shelves inside
+      px(ctx, cx - 8, by - 17, 16, 2, '#E5D3A3');
+      px(ctx, cx - 8, by - 13, 16, 2, '#D6C08A');
+      // Tiered Nusantara pavilion roof
+      px(ctx, cx - 19, by - 25, 38, 5, '#7A3528');
+      px(ctx, cx - 14, by - 30, 28, 5, '#9E4735');
+      px(ctx, cx - 8, by - 34, 16, 5, '#BF5B44');
+      px(ctx, cx - 2, by - 38, 4, 5, '#F5B553');
+      // Glowing inscribed Yupa stele beside entrance
+      px(ctx, cx + 14, by - 15, 5, 11, '#CBD5E1');
+      px(ctx, cx + 15, by - 13, 3, 1, '#38BDF8');
+      px(ctx, cx + 15, by - 10, 3, 1, '#F5B553');
+      break;
+    }
   }
 
   // Architectural evolution overlays for Level 2 & Level 3 upgrades
@@ -765,11 +964,14 @@ export function drawFaunaSprite(
   time: number
 ) {
   const elevOffset = elevation === 'tinggi' ? -5 : elevation === 'rendah' ? 2 : 0;
+  const roamX = Math.round(Math.sin(time * (type === 'harimau' ? 1.6 : 0.9) + cx * 0.23) * 3.5);
   const bob = Math.round(Math.sin(time * 3.5 + cx * 0.1) * 1.5);
+  const bx = cx + roamX;
   const by = cy + elevOffset + bob;
 
   // Shadow
-  px(ctx, cx - 10, cy + elevOffset - 1, 20, 5, 'rgba(0,0,0,0.3)');
+  px(ctx, bx - 10, cy + elevOffset - 1, 20, 5, 'rgba(0,0,0,0.3)');
+  cx = bx;
 
   switch (type) {
     case 'stegodon': {
@@ -849,14 +1051,31 @@ export function drawFaunaSprite(
   }
 }
 
+export interface VillagerSpriteOptions {
+  activity?: 'WALK' | 'WORK' | 'REPAIR' | 'CARRY' | 'ENTERING';
+  facingLeft?: boolean;
+  tool?: 'HAMMER' | 'AXE' | 'HOE' | 'SPEAR' | 'BUNDLE';
+  alpha?: number;
+}
+
 export function drawVillagerSprite(
   ctx: CanvasRenderingContext2D,
   sx: number,
   sy: number,
   era: EraId,
-  phase: number
+  phase: number,
+  opts?: VillagerSpriteOptions
 ) {
-  const step = Math.round(Math.abs(Math.sin(phase * 6)) * 2);
+  const activity = opts?.activity ?? 'WALK';
+  const facingLeft = opts?.facingLeft ?? false;
+  const tool = opts?.tool;
+  const alpha = opts?.alpha ?? 1;
+
+  if (alpha <= 0.02) return;
+
+  const isWalking = activity === 'WALK' || activity === 'CARRY' || activity === 'ENTERING';
+  const step = isWalking ? Math.round(Math.abs(Math.sin(phase * 6)) * 2) : 0;
+  const swing = activity === 'REPAIR' || activity === 'WORK' ? Math.sin(phase * 11) : 0;
   const outfitColor =
     era === 'PLEISTOSEN'
       ? '#9A6B46'
@@ -868,17 +1087,82 @@ export function drawVillagerSprite(
       ? '#2E7D6B'
       : '#D98A2B';
 
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.translate(Math.round(sx), Math.round(sy));
+  if (facingLeft) ctx.scale(-1, 1);
+
   // Shadow
-  px(ctx, sx - 3, sy - 1, 6, 2, 'rgba(0,0,0,0.35)');
+  px(ctx, -3, -1, 6, 2, 'rgba(0,0,0,0.35)');
   // Legs
-  px(ctx, sx - 2, sy - 4 - step, 2, 4, '#5C3D28');
-  px(ctx, sx + 1, sy - 4 + (step === 0 ? 0 : -1), 2, 4, '#5C3D28');
+  px(ctx, -2, -4 - step, 2, 4, '#5C3D28');
+  px(ctx, 1, -4 + (step === 0 ? 0 : -1), 2, 4, '#5C3D28');
   // Tunic / pelts
-  px(ctx, sx - 3, sy - 9 - step, 6, 5, outfitColor);
+  px(ctx, -3, -9 - step, 6, 5, outfitColor);
   // Head
-  px(ctx, sx - 2, sy - 13 - step, 4, 4, '#D9A077');
+  px(ctx, -2, -13 - step, 4, 4, '#D9A077');
   // Hair / headband
-  px(ctx, sx - 2, sy - 14 - step, 4, 2, '#1C1917');
+  px(ctx, -2, -14 - step, 4, 2, '#1C1917');
+
+  // Carried resource bundle or active animated tool
+  if (activity === 'CARRY' || tool === 'BUNDLE') {
+    px(ctx, 2, -11 - step, 5, 4, '#B98548');
+    px(ctx, 3, -12 - step, 3, 2, '#EAB308');
+  } else if (activity === 'REPAIR' || tool === 'HAMMER') {
+    const raise = swing > 0 ? -4 : 1;
+    px(ctx, 3, -10 + raise, 4, 2, '#9A6D44');
+    px(ctx, 6, -12 + raise, 3, 4, '#CBD5E1');
+  } else if (activity === 'WORK') {
+    const raise = swing > 0 ? -3 : 1;
+    if (tool === 'AXE') {
+      px(ctx, 3, -10 + raise, 4, 2, '#8B5A2B');
+      px(ctx, 6, -12 + raise, 3, 4, '#94A3B8');
+    } else if (tool === 'HOE') {
+      px(ctx, 3, -9 + raise, 5, 1, '#8B5A2B');
+      px(ctx, 7, -9 + raise, 2, 3, '#A8A29E');
+    } else if (tool === 'SPEAR') {
+      px(ctx, 3, -14 + raise, 2, 10, '#7A5432');
+      px(ctx, 3, -16 + raise, 2, 2, '#E2E8F0');
+    } else {
+      px(ctx, 3, -9 + raise, 3, 2, '#D9A077');
+    }
+  }
+
+  ctx.restore();
+}
+
+export function drawRepairScaffolding(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  elevation: WorldTile['elevation'],
+  time: number,
+  progress = 0.5
+) {
+  const elevOffset = elevation === 'tinggi' ? -5 : elevation === 'laut' ? 4 : elevation === 'rendah' ? 2 : 0;
+  const by = cy + elevOffset;
+
+  ctx.save();
+  // Lightweight bamboo repair scaffold poles flanking structure
+  px(ctx, cx - 18, by - 22, 2, 22, '#B68A4C');
+  px(ctx, cx + 16, by - 22, 2, 22, '#B68A4C');
+  px(ctx, cx - 18, by - 14, 36, 2, '#D1AB66');
+  px(ctx, cx - 18, by - 20, 36, 1, 'rgba(209, 171, 102, 0.7)');
+
+  // Animated hammer sparks / wood chips
+  const sparkA = (time * 9) % 1;
+  const sparkB = (time * 9 + 0.5) % 1;
+  px(ctx, cx - 6 - sparkA * 8, by - 18 - sparkA * 6, 2, 2, '#FDE047');
+  px(ctx, cx + 5 + sparkB * 8, by - 16 - sparkB * 7, 2, 2, '#F5B553');
+  px(ctx, cx + 1, by - 22 - sparkA * 5, 2, 2, '#FEF08A');
+
+  // Compact active repair/build progress bar above structure
+  const barW = 28;
+  const bx = Math.round(cx - barW / 2);
+  const byBar = Math.round(by - 34);
+  px(ctx, bx - 1, byBar - 1, barW + 2, 5, 'rgba(18, 22, 25, 0.92)');
+  px(ctx, bx, byBar, Math.max(2, Math.round(barW * Math.max(0.08, Math.min(1, progress)))), 3, '#F5B553');
+  ctx.restore();
 }
 
 export function drawSiteSprite(

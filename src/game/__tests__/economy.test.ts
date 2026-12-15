@@ -17,13 +17,14 @@ import {
   placeBuilding,
   repairBuilding,
   resolveTurn,
+  START_CENTER,
   upgradeBuilding,
 } from '../engine';
 
 describe('catalog & economy simulation', () => {
-  it('exposes complete catalog entries including kemah_penebang', () => {
-    expect(BUILDINGS).toHaveLength(15);
-    expect(TECHNOLOGIES).toHaveLength(18);
+  it('exposes complete catalog entries including kemah_penebang and v2 expansions', () => {
+    expect(BUILDINGS).toHaveLength(24);
+    expect(TECHNOLOGIES).toHaveLength(28);
     expect(ERAS).toHaveLength(5);
     expect(Object.keys(FAUNA_DATA)).toHaveLength(5);
     expect(CLAN_PRESETS.map((c) => c.id)).toEqual(['sangiran', 'maros', 'bengawan', 'sampung']);
@@ -79,7 +80,7 @@ describe('catalog & economy simulation', () => {
 
     const target =
       state.tiles.find((t) => t.building && t.building.type !== 'api_unggun') ??
-      getTile(state.tiles, 7, 7)!;
+      getTile(state.tiles, START_CENTER.x, START_CENTER.y)!;
     const baseProj = calculateTurnProjection(state);
 
     expect(getBuildingUpgradeCost(target.building!.type, 1)).not.toBeNull();

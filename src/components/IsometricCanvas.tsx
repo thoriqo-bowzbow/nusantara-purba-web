@@ -1,21 +1,39 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Check, Compass, Layers, LocateFixed, X, ZoomIn, ZoomOut } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, Compass, Layers, LocateFixed, Map as MapIcon, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { BUILDING_MAP, FAUNA_DATA, WEATHER_META } from '../game/data';
-import { canExploreTile, canPlaceBuilding, getDayPhase, getPlacementAdjacencyNotes, getTile } from '../game/engine';
+import {
+  canExploreTile,
+  canPlaceBuilding,
+  getDayPhase,
+  getPlacementAdjacencyNotes,
+  getTile,
+  START_CENTER,
+  ZONE_META,
+} from '../game/engine';
 import {
   drawBuildingSprite,
   drawFaunaSprite,
   drawIsoTile,
   drawOutriggerBoatSprite,
+  drawRepairScaffolding,
   drawSiteSprite,
   drawVillagerSprite,
   isoToScreen,
   screenToIso,
   TILE_H,
   TILE_W,
+  VillagerSpriteOptions,
 } from '../game/pixelSprites';
 import { soundFX } from '../game/sound';
-import { BuildingType, FloatingFeedback, GameState, MapOverlayMode, WorldTile } from '../game/types';
+import {
+  BuildingType,
+  FloatingFeedback,
+  GameState,
+  MapOverlayMode,
+  WorkerTask,
+  WorldTile,
+  ZoneId,
+} from '../game/types';
 
 interface IsometricCanvasProps {
   state: GameState;
@@ -31,10 +49,20 @@ interface IsometricCanvasProps {
   interactive?: boolean;
   overlayMode?: MapOverlayMode;
   onChangeOverlay?: (mode: MapOverlayMode) => void;
-  workerTask?: { x: number; y: number; token: number } | null;
+  workerTask?: WorkerTask | null;
 }
 
+type VillagerLifeState =
+  | 'INSIDE_HOME'
+  | 'LEAVING_HOME'
+  | 'WALKING'
+  | 'WORKING'
+  | 'REPAIRING'
+  | 'CARRYING'
+  | 'GOING_HOME';
+
 interface VillagerAgent {
+  id: number;
   x: number;
   y: number;
   targetX: number;
@@ -42,26 +70,75 @@ interface VillagerAgent {
   speed: number;
   phase: number;
   path: Array<{ x: number; y: number }>;
+  lifeState: VillagerLifeState;
+  stateUntil: number;
+  homeTile: { x: number; y: number } | null;
+  workTile: { x: number; y: number } | null;
+  activeTool: VillagerSpriteOptions['tool'];
+  facingLeft: boolean;
+  alpha: number;
   dispatched: boolean;
+  repairTarget: { x: number; y: number; startedAt: number; until: number } | null;
   workSparkUntil: number;
+  isNightGuard: boolean;
 }
 
 const OVERLAY_OPTIONS: Array<{ id: MapOverlayMode; label: string }> = [
   { id: 'NONE', label: 'Normal' },
+  { id: 'ZONA', label: 'Zona' },
   { id: 'FLOOD', label: 'Banjir' },
   { id: 'WARMTH', label: 'Hangat' },
   { id: 'FERTILITY', label: 'Kesuburan' },
 ];
 
+const HOME_BUILDINGS = new Set<BuildingType>(['abris_kulit', 'rumah_panggung']);
+const GUARD_BUILDINGS = new Set<BuildingType>(['api_unggun', 'menara_pantau', 'benteng_kayu']);
+const DROP_BUILDINGS = new Set<BuildingType>(['lumbung_pangan', 'api_unggun', 'pasar_barter']);
+
+const START_SCREEN = isoToScreen(START_CENTER.x, START_CENTER.y);
+const DEFAULT_CAM_X = -START_SCREEN.sx;
+const DEFAULT_CAM_Y = -START_SCREEN.sy;
+
+const MINIMAP_BIOME_COLOR: Record<WorldTile['biome'], string> = {
+  laut: '#144B68',
+  sungai: '#2D8CB2',
+  pesisir: '#C7AC76',
+  padang_rumput: '#4F8B46',
+  hutan_purba: '#2C5E32',
+  tundra_es: '#78928C',
+  tanah_vulkanik: '#5D4E46',
+  tambang_batu: '#7B838A',
+};
+
+function toolForBuilding(bType?: BuildingType): VillagerSpriteOptions['tool'] {
+  if (!bType) return undefined;
+  if (bType === 'kemah_penebang' || bType === 'galangan_cadik') return 'AXE';
+  if (bType === 'ladang_padi' || bType === 'kandang_ternak' || bType === 'saluran_irigasi') return 'HOE';
+  if (bType === 'pos_pemburu' || bType === 'menara_pantau' || bType === 'benteng_kayu') return 'SPEAR';
+  if (
+    bType === 'tambang_galian' ||
+    bType === 'tungku_perundagian' ||
+    bType === 'bengkel_tembikar' ||
+    bType === 'jembatan_bambu'
+  ) {
+    return 'HAMMER';
+  }
+  return undefined;
+}
+
 function clampCamera(x: number, y: number): { x: number; y: number } {
   return {
-    x: Math.max(-560, Math.min(560, x)),
-    y: Math.max(-540, Math.min(80, y)),
+    x: Math.max(-860, Math.min(860, x)),
+    y: Math.max(-820, Math.min(120, y)),
   };
 }
 
 function isWalkableLand(tile: WorldTile | undefined): tile is WorldTile {
-  return Boolean(tile && tile.explored && tile.biome !== 'laut' && tile.biome !== 'sungai');
+  if (!tile || !tile.explored || tile.biome === 'laut') return false;
+  if (tile.biome === 'sungai') {
+    return tile.building?.type === 'jembatan_bambu';
+  }
+  return true;
 }
 
 function findLandPath(
@@ -226,18 +303,21 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
   workerTask = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const minimapCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const minimapDraggingRef = useRef(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [minimapOpenMobile, setMinimapOpenMobile] = useState(false);
 
   const getIdealZoom = () => {
     const w = containerRef.current?.clientWidth ?? (typeof window !== 'undefined' ? window.innerWidth : 1280);
-    if (w < 480) return 0.85;
-    if (w < 860) return 1.0;
-    return 1.25;
+    if (w < 480) return 0.78;
+    if (w < 860) return 0.94;
+    return 1.12;
   };
 
-  // Camera centered roughly on tile (7,7)
-  const cameraRef = useRef({ x: 0, y: -230, zoom: 1.1 });
-  const [zoomDisplay, setZoomDisplay] = useState(110);
+  // Camera centered on START_CENTER (11,10)
+  const cameraRef = useRef({ x: DEFAULT_CAM_X, y: DEFAULT_CAM_Y, zoom: 1.05 });
+  const [zoomDisplay, setZoomDisplay] = useState(105);
   const dragRef = useRef({ active: false, moved: false, startX: 0, startY: 0, camX: 0, camY: 0 });
   const pinchRef = useRef<{
     active: boolean;
@@ -261,7 +341,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
   // Set device-appropriate default zoom on initial mount
   useEffect(() => {
     const z = getIdealZoom();
-    cameraRef.current = { x: 0, y: -230, zoom: z };
+    cameraRef.current = { x: DEFAULT_CAM_X, y: DEFAULT_CAM_Y, zoom: z };
     setZoomDisplay(Math.round(z * 100));
   }, []);
 
@@ -291,68 +371,134 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
   const villagersRef = useRef<VillagerAgent[]>([]);
   const particlesRef = useRef<WeatherParticle[]>([]);
 
-  // Maintain animated villager agents scaled to population on explored dry land
+  // Maintain animated villager agents scaled to population with assigned homes & workplaces
   useEffect(() => {
-    const desired = Math.min(14, Math.max(3, state.population));
+    const desired = Math.min(18, Math.max(4, Math.round(state.population * 0.85)));
     const current = villagersRef.current;
-    const landBuildings = state.tiles.filter((t) => t.building && isWalkableLand(t));
+    const homes = state.tiles.filter((t) => t.building && HOME_BUILDINGS.has(t.building.type) && isWalkableLand(t));
+    const workplaces = state.tiles.filter(
+      (t) =>
+        t.building &&
+        !HOME_BUILDINGS.has(t.building.type) &&
+        t.building.type !== 'jembatan_bambu' &&
+        isWalkableLand(t)
+    );
     const landTiles = state.tiles.filter((t) => isWalkableLand(t));
-    const pickLandCell = () => {
-      if (landBuildings.length > 0 && Math.random() < 0.75) {
-        const b = landBuildings[Math.floor(Math.random() * landBuildings.length)];
-        return { x: b.x, y: b.y };
+
+    const pickSpawn = (idx: number) => {
+      if (homes.length > 0) {
+        const h = homes[idx % homes.length];
+        return { x: h.x, y: h.y };
+      }
+      if (workplaces.length > 0) {
+        const w = workplaces[idx % workplaces.length];
+        return { x: w.x, y: w.y };
       }
       if (landTiles.length > 0) {
-        const wt = landTiles[Math.floor(Math.random() * landTiles.length)];
+        const wt = landTiles[idx % landTiles.length];
         return { x: wt.x, y: wt.y };
       }
-      return { x: 7, y: 7 };
+      return { x: START_CENTER.x, y: START_CENTER.y };
     };
 
     while (current.length < desired) {
-      const start = pickLandCell();
-      const goal = pickLandCell();
-      const path = findLandPath(state.tiles, state.gridSize, start.x, start.y, goal.x, goal.y);
+      const idx = current.length;
+      const home = homes.length > 0 ? { x: homes[idx % homes.length].x, y: homes[idx % homes.length].y } : null;
+      const work =
+        workplaces.length > 0
+          ? { x: workplaces[idx % workplaces.length].x, y: workplaces[idx % workplaces.length].y }
+          : { x: START_CENTER.x, y: START_CENTER.y };
+      const start = pickSpawn(idx);
+      const path = findLandPath(state.tiles, state.gridSize, start.x, start.y, work.x, work.y);
       const first = path.shift() ?? start;
       current.push({
+        id: idx,
         x: start.x,
         y: start.y,
-        targetX: first.x + (Math.random() - 0.5) * 0.36,
-        targetY: first.y + (Math.random() - 0.5) * 0.36,
-        speed: 0.45 + Math.random() * 0.35,
+        targetX: first.x + (Math.random() - 0.5) * 0.28,
+        targetY: first.y + (Math.random() - 0.5) * 0.28,
+        speed: 0.52 + Math.random() * 0.34,
         phase: Math.random() * 10,
         path,
+        lifeState: 'WALKING',
+        stateUntil: 0,
+        homeTile: home,
+        workTile: work,
+        activeTool: undefined,
+        facingLeft: false,
+        alpha: 1,
         dispatched: false,
+        repairTarget: null,
         workSparkUntil: 0,
+        isNightGuard: idx < 2,
       });
     }
     if (current.length > desired) {
       current.length = desired;
     }
+
+    // Rebind homes and workplaces if buildings were added or destroyed
+    for (let i = 0; i < current.length; i++) {
+      const v = current[i];
+      if (homes.length > 0) {
+        const currentHomeValid =
+          v.homeTile &&
+          homes.some((h) => h.x === v.homeTile!.x && h.y === v.homeTile!.y);
+        if (!currentHomeValid) {
+          const h = homes[i % homes.length];
+          v.homeTile = { x: h.x, y: h.y };
+        }
+      } else {
+        v.homeTile = null;
+      }
+      if (workplaces.length > 0) {
+        const currentWorkValid =
+          v.workTile &&
+          workplaces.some((w) => w.x === v.workTile!.x && w.y === v.workTile!.y);
+        if (!currentWorkValid) {
+          const w = workplaces[i % workplaces.length];
+          v.workTile = { x: w.x, y: w.y };
+        }
+      }
+    }
   }, [state.population, state.tiles, state.gridSize]);
 
-  // Dispatch nearest villager along a dry-land BFS route when the player acts on a tile
+  // Dispatch 1-2 nearest villagers when the player builds, repairs, upgrades, gathers, or explores
   useEffect(() => {
     if (!workerTask || villagersRef.current.length === 0) return;
     const st = stateRef.current;
-    let chosen: VillagerAgent | null = null;
-    let bestDist = Infinity;
-    for (const v of villagersRef.current) {
-      const d = Math.hypot(v.x - workerTask.x, v.y - workerTask.y) + (v.dispatched ? 3 : 0);
-      if (d < bestDist) {
-        bestDist = d;
-        chosen = v;
-      }
+    const isConstruction =
+      workerTask.kind === 'BUILD' || workerTask.kind === 'REPAIR' || workerTask.kind === 'UPGRADE';
+    const workerCount = isConstruction ? Math.min(2, villagersRef.current.length) : 1;
+
+    const candidates = [...villagersRef.current].sort((a, b) => {
+      const da = Math.hypot(a.x - workerTask.x, a.y - workerTask.y) + (a.dispatched ? 4 : 0);
+      const db = Math.hypot(b.x - workerTask.x, b.y - workerTask.y) + (b.dispatched ? 4 : 0);
+      return da - db;
+    });
+
+    for (let i = 0; i < workerCount; i++) {
+      const chosen = candidates[i];
+      if (!chosen) break;
+      const path = findLandPath(st.tiles, st.gridSize, chosen.x, chosen.y, workerTask.x, workerTask.y);
+      if (path.length === 0) continue;
+      const nextStep = path.shift()!;
+      chosen.path = path;
+      chosen.targetX = nextStep.x + (i === 1 ? 0.22 : -0.18);
+      chosen.targetY = nextStep.y + (i === 1 ? -0.18 : 0.16);
+      chosen.speed = isConstruction ? 1.75 : 1.55;
+      chosen.dispatched = true;
+      chosen.lifeState = 'WALKING';
+      chosen.alpha = 1;
+      chosen.activeTool = isConstruction
+        ? 'HAMMER'
+        : workerTask.kind === 'GATHER'
+        ? 'AXE'
+        : 'SPEAR';
+      chosen.repairTarget = isConstruction
+        ? { x: workerTask.x, y: workerTask.y, startedAt: 0, until: 0 }
+        : null;
     }
-    if (!chosen) return;
-    const path = findLandPath(st.tiles, st.gridSize, chosen.x, chosen.y, workerTask.x, workerTask.y);
-    if (path.length === 0) return;
-    const nextStep = path.shift()!;
-    chosen.path = path;
-    chosen.targetX = nextStep.x;
-    chosen.targetY = nextStep.y;
-    chosen.speed = 1.55;
-    chosen.dispatched = true;
   }, [workerTask?.token]);
 
   // Keyboard panning (WASD / Arrow keys) + Escape to cancel build
@@ -495,9 +641,9 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
 
       // Gentle auto-pan if non-interactive (Title Screen backdrop)
       if (!interactive) {
-        cameraRef.current.x = Math.sin(tSec * 0.18) * 55;
-        cameraRef.current.y = -215 + Math.cos(tSec * 0.14) * 28;
-        cameraRef.current.zoom = 1.3;
+        cameraRef.current.x = DEFAULT_CAM_X + Math.sin(tSec * 0.16) * 70;
+        cameraRef.current.y = DEFAULT_CAM_Y + Math.cos(tSec * 0.13) * 35;
+        cameraRef.current.zoom = 1.18;
       }
 
       const cam = cameraRef.current;
@@ -506,12 +652,23 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
       ctx.translate(Math.round(w / 2 + cam.x * cam.zoom), Math.round(h / 2 + cam.y * cam.zoom));
       ctx.scale(cam.zoom, cam.zoom);
 
-      // Update villager dry-land BFS walking (never crossing water or fog)
+      // Living Villager Daily Routine & Repair State Machine
       const buildingTiles = st.tiles.filter((t) => t.building && isWalkableLand(t));
       const walkableTiles = st.tiles.filter((t) => isWalkableLand(t));
+      const damagedBuildings = buildingTiles.filter((t) => t.building && t.building.condition < 80);
+      const dropBuildings = buildingTiles.filter((t) => t.building && DROP_BUILDINGS.has(t.building.type));
+      const guardBuildings = buildingTiles.filter((t) => t.building && GUARD_BUILDINGS.has(t.building.type));
+      const isNightOrStorm =
+        dp >= 0.78 || dp < 0.06 || st.weather === 'BADAI_ES' || st.weather === 'BADAI_PETIR';
+
+      // Track active repair scaffolding targets so structures show bamboo scaffolds + sparks
+      const activeScaffolds = new Map<string, number>();
+
       for (const v of villagersRef.current) {
-        v.phase += dt * (v.dispatched ? 1.65 : 1);
+        v.phase += dt * (v.dispatched ? 1.7 : v.lifeState === 'REPAIRING' ? 1.35 : 1.0);
         const curTile = getTile(st.tiles, Math.round(v.x), Math.round(v.y), st.gridSize);
+
+        // Rescue villager if standing on flooded/unwalkable tile
         if (!isWalkableLand(curTile) && walkableTiles.length > 0) {
           let rescue = walkableTiles[0];
           let minD = Infinity;
@@ -528,28 +685,207 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
           v.targetY = rescue.y;
           v.path = [];
           v.dispatched = false;
-          v.speed = 0.45 + Math.random() * 0.35;
+          v.lifeState = 'WALKING';
+          v.alpha = 1;
+          v.speed = 0.55 + Math.random() * 0.3;
           continue;
         }
 
+        // State: INSIDE_HOME (resting inside warm dwelling at night or storm)
+        if (v.lifeState === 'INSIDE_HOME') {
+          v.alpha = 0;
+          if (!isNightOrStorm || v.dispatched) {
+            v.lifeState = 'LEAVING_HOME';
+            v.stateUntil = now + 750;
+          }
+          continue;
+        }
+
+        // State: LEAVING_HOME (emerging smoothly out of doorway at dawn)
+        if (v.lifeState === 'LEAVING_HOME') {
+          const frac = 1 - Math.max(0, (v.stateUntil - now) / 750);
+          v.alpha = Math.min(1, frac);
+          if (now >= v.stateUntil) {
+            v.alpha = 1;
+            v.lifeState = 'WALKING';
+            const dest =
+              v.workTile ??
+              (buildingTiles.length > 0
+                ? buildingTiles[v.id % buildingTiles.length]
+                : { x: START_CENTER.x, y: START_CENTER.y });
+            const nextPath = findLandPath(st.tiles, st.gridSize, v.x, v.y, dest.x, dest.y);
+            const first = nextPath.shift();
+            v.path = nextPath;
+            if (first) {
+              v.targetX = first.x;
+              v.targetY = first.y;
+            }
+          }
+          continue;
+        }
+
+        // State: WORKING or REPAIRING in place
+        if (v.lifeState === 'WORKING' || v.lifeState === 'REPAIRING') {
+          v.alpha = 1;
+          if (v.lifeState === 'REPAIRING' && v.repairTarget) {
+            const total = Math.max(1, v.repairTarget.until - v.repairTarget.startedAt);
+            const prog = Math.max(0.08, Math.min(1, (now - v.repairTarget.startedAt) / total));
+            activeScaffolds.set(`${v.repairTarget.x},${v.repairTarget.y}`, prog);
+          }
+
+          if (now >= v.stateUntil) {
+            const finishedRepair = v.lifeState === 'REPAIRING';
+            v.repairTarget = null;
+            v.dispatched = false;
+            v.speed = 0.52 + Math.random() * 0.32;
+
+            // If night or storm fell while working, head home
+            if (isNightOrStorm && !v.isNightGuard && v.homeTile) {
+              const homePath = findLandPath(st.tiles, st.gridSize, v.x, v.y, v.homeTile.x, v.homeTile.y);
+              const first = homePath.shift();
+              v.path = homePath;
+              v.lifeState = 'GOING_HOME';
+              v.activeTool = undefined;
+              if (first) {
+                v.targetX = first.x;
+                v.targetY = first.y;
+              }
+            } else if (!finishedRepair && dropBuildings.length > 0 && Math.random() < 0.65) {
+              // Carry harvested goods back to granary / campfire / market
+              const drop = dropBuildings[v.id % dropBuildings.length];
+              const carryPath = findLandPath(st.tiles, st.gridSize, v.x, v.y, drop.x, drop.y);
+              const first = carryPath.shift();
+              v.path = carryPath;
+              v.lifeState = 'CARRYING';
+              v.activeTool = 'BUNDLE';
+              if (first) {
+                v.targetX = first.x;
+                v.targetY = first.y;
+              }
+            } else {
+              // Pick next meaningful task (repair damaged building or walk to workplace)
+              v.lifeState = 'WALKING';
+              v.activeTool = undefined;
+              const goal =
+                damagedBuildings.length > 0 && Math.random() < 0.45
+                  ? damagedBuildings[v.id % damagedBuildings.length]
+                  : v.workTile ??
+                    (buildingTiles.length > 0
+                      ? buildingTiles[Math.floor(Math.random() * buildingTiles.length)]
+                      : null);
+              if (goal) {
+                const nextPath = findLandPath(st.tiles, st.gridSize, v.x, v.y, goal.x, goal.y);
+                const first = nextPath.shift();
+                v.path = nextPath;
+                if (first) {
+                  v.targetX = first.x + (nextPath.length === 0 ? (Math.random() - 0.5) * 0.32 : 0);
+                  v.targetY = first.y + (nextPath.length === 0 ? (Math.random() - 0.5) * 0.32 : 0);
+                }
+              }
+            }
+          }
+          continue;
+        }
+
+        // Movement step for WALKING / CARRYING / GOING_HOME
         const dx = v.targetX - v.x;
         const dy = v.targetY - v.y;
         const dist = Math.hypot(dx, dy);
-        if (dist < 0.08) {
+        if (Math.abs(dx - dy) > 0.01) {
+          v.facingLeft = dx - dy < 0;
+        }
+
+        if (dist < 0.09) {
           if (v.path.length > 0) {
             const nextCell = v.path.shift()!;
             const isLast = v.path.length === 0;
-            const jitter = v.dispatched || !isLast ? 0 : 0.38;
+            const jitter = v.dispatched || !isLast || v.lifeState === 'GOING_HOME' ? 0 : 0.3;
             v.targetX = nextCell.x + (Math.random() - 0.5) * jitter;
             v.targetY = nextCell.y + (Math.random() - 0.5) * jitter;
           } else {
+            // Arrived at destination!
+            if (v.lifeState === 'GOING_HOME' && v.homeTile) {
+              v.lifeState = 'INSIDE_HOME';
+              v.alpha = 0;
+              v.activeTool = undefined;
+              continue;
+            }
+
+            if (v.dispatched && v.repairTarget) {
+              v.lifeState = 'REPAIRING';
+              v.repairTarget.startedAt = now;
+              v.repairTarget.until = now + 2600;
+              v.stateUntil = now + 2600;
+              v.activeTool = 'HAMMER';
+              v.workSparkUntil = now + 2600;
+              continue;
+            }
+
             if (v.dispatched) {
               v.dispatched = false;
-              v.speed = 0.45 + Math.random() * 0.35;
-              v.workSparkUntil = now + 1100;
+              v.speed = 0.52 + Math.random() * 0.32;
+              v.lifeState = 'WORKING';
+              v.stateUntil = now + 1500;
+              v.workSparkUntil = now + 1400;
+              continue;
             }
+
+            // Should villager head home now (night/storm)?
+            if (isNightOrStorm && !v.isNightGuard && v.homeTile) {
+              const homePath = findLandPath(st.tiles, st.gridSize, v.x, v.y, v.homeTile.x, v.homeTile.y);
+              if (homePath.length === 0) {
+                v.lifeState = 'INSIDE_HOME';
+                v.alpha = 0;
+              } else {
+                const first = homePath.shift()!;
+                v.path = homePath;
+                v.lifeState = 'GOING_HOME';
+                v.activeTool = undefined;
+                v.targetX = first.x;
+                v.targetY = first.y;
+              }
+              continue;
+            }
+
+            // Standing at a damaged building -> automatically repair with visible hammer & scaffold
+            const arrivedTile = getTile(st.tiles, Math.round(v.x), Math.round(v.y), st.gridSize);
+            if (arrivedTile?.building && arrivedTile.building.condition < 80) {
+              v.lifeState = 'REPAIRING';
+              v.activeTool = 'HAMMER';
+              v.repairTarget = {
+                x: arrivedTile.x,
+                y: arrivedTile.y,
+                startedAt: now,
+                until: now + 2800,
+              };
+              v.stateUntil = now + 2800;
+              v.workSparkUntil = now + 2800;
+              continue;
+            }
+
+            // Standing at workplace during day -> perform animated work with matching tool
+            if (
+              v.lifeState === 'WALKING' &&
+              arrivedTile?.building &&
+              !HOME_BUILDINGS.has(arrivedTile.building.type)
+            ) {
+              v.lifeState = 'WORKING';
+              v.activeTool = toolForBuilding(arrivedTile.building.type);
+              v.stateUntil = now + 2200 + Math.random() * 1400;
+              continue;
+            }
+
+            // Choose next routine destination
+            v.lifeState = 'WALKING';
+            v.activeTool = undefined;
             const goal =
-              buildingTiles.length > 0 && Math.random() < 0.78
+              isNightOrStorm && v.isNightGuard && guardBuildings.length > 0
+                ? guardBuildings[v.id % guardBuildings.length]
+                : damagedBuildings.length > 0 && Math.random() < 0.42
+                ? damagedBuildings[v.id % damagedBuildings.length]
+                : v.workTile && Math.random() < 0.72
+                ? v.workTile
+                : buildingTiles.length > 0 && Math.random() < 0.8
                 ? buildingTiles[Math.floor(Math.random() * buildingTiles.length)]
                 : walkableTiles.length > 0
                 ? walkableTiles[Math.floor(Math.random() * walkableTiles.length)]
@@ -559,8 +895,8 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
               const first = nextPath.shift();
               v.path = nextPath;
               if (first) {
-                v.targetX = first.x + (nextPath.length === 0 ? (Math.random() - 0.5) * 0.38 : 0);
-                v.targetY = first.y + (nextPath.length === 0 ? (Math.random() - 0.5) * 0.38 : 0);
+                v.targetX = first.x + (nextPath.length === 0 ? (Math.random() - 0.5) * 0.3 : 0);
+                v.targetY = first.y + (nextPath.length === 0 ? (Math.random() - 0.5) * 0.3 : 0);
               }
             }
           }
@@ -571,12 +907,20 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
           if (isWalkableLand(nextTile)) {
             v.x = stepX;
             v.y = stepY;
+            // Smoothly fade as villager steps right into their home doorway
+            if (v.lifeState === 'GOING_HOME' && v.path.length === 0 && dist < 0.45) {
+              v.alpha = Math.max(0.15, dist / 0.45);
+            } else {
+              v.alpha = 1;
+            }
           } else {
             v.path = [];
             v.targetX = Math.round(v.x);
             v.targetY = Math.round(v.y);
             v.dispatched = false;
-            v.speed = 0.45 + Math.random() * 0.35;
+            v.lifeState = 'WALKING';
+            v.alpha = 1;
+            v.speed = 0.52 + Math.random() * 0.32;
           }
         }
       }
@@ -589,6 +933,15 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
       const floodAlertActive =
         st.floodCountdown !== null && st.floodCountdown > 0 && !st.sundalandFlooded;
       const floodPulse = 0.5 + 0.5 * Math.sin(tSec * 4.4);
+
+      // Precompute footpath tiles adjacent to buildings for lived-in village look
+      const footpathSet = new Set<string>();
+      for (const bt of buildingTiles) {
+        footpathSet.add(`${bt.x + 1},${bt.y}`);
+        footpathSet.add(`${bt.x - 1},${bt.y}`);
+        footpathSet.add(`${bt.x},${bt.y + 1}`);
+        footpathSet.add(`${bt.x},${bt.y - 1}`);
+      }
 
       const warmTileSet = new Set<string>();
       if (activeOverlay === 'WARMTH') {
@@ -611,6 +964,9 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
         }
       }
 
+      // Track explored zone centroids when ZONA overlay is active
+      const zoneAccum = new Map<ZoneId, { sx: number; sy: number; count: number }>();
+
       // Painter's algorithm order: sum of (x + y) back-to-front
       for (let sum = 0; sum <= (st.gridSize - 1) * 2; sum++) {
         for (let x = 0; x < st.gridSize; x++) {
@@ -627,12 +983,23 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
           const isSel = interactive && selected?.x === x && selected?.y === y;
 
           const canExplore = interactive && !tile.explored && canExploreTile(st, x, y).ok;
-          drawIsoTile(ctx, tile, sx, sy, tSec, st.era, isHov, isSel, canExplore);
+          const hasFootpath = tile.explored && footpathSet.has(`${x},${y}`);
+          drawIsoTile(ctx, tile, sx, sy, tSec, st.era, isHov, isSel, canExplore, hasFootpath);
 
           if (tile.explored) {
             const elevOffset =
               tile.elevation === 'tinggi' ? -5 : tile.elevation === 'laut' ? 4 : tile.elevation === 'rendah' ? 2 : 0;
             const topY = sy + elevOffset;
+
+            if (activeOverlay === 'ZONA' && tile.zone) {
+              const zMeta = ZONE_META[tile.zone];
+              drawTileDiamond(ctx, sx, topY, `${zMeta.color}38`, `${zMeta.color}AA`, 1.1);
+              const acc = zoneAccum.get(tile.zone) ?? { sx: 0, sy: 0, count: 0 };
+              acc.sx += sx;
+              acc.sy += topY;
+              acc.count += 1;
+              zoneAccum.set(tile.zone, acc);
+            }
 
             // Tactical map overlays & subtle automatic flood-zone warning pulse
             if (activeOverlay === 'FLOOD') {
@@ -730,6 +1097,12 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
                 ctx.restore();
               }
 
+              // Active repair / construction bamboo scaffold & hammer sparks
+              const scaffoldProgress = activeScaffolds.get(`${x},${y}`);
+              if (scaffoldProgress !== undefined) {
+                drawRepairScaffolding(ctx, sx, sy, tile.elevation, tSec, scaffoldProgress);
+              }
+
               // Compact durability bar when damaged (< 80%)
               if (tile.building.condition < 80) {
                 const barW = 24;
@@ -786,16 +1159,32 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
             }
           }
 
-          // Draw villagers currently standing in this grid cell + arrival work spark
+          // Draw villagers currently standing in this grid cell with full activity/tool/doorway animation
           for (const v of villagersRef.current) {
+            if (v.lifeState === 'INSIDE_HOME') continue;
             if (Math.round(v.x) === x && Math.round(v.y) === y) {
               const vs = isoToScreen(v.x, v.y);
-              drawVillagerSprite(ctx, vs.sx, vs.sy, st.era, v.phase);
+              const activity: VillagerSpriteOptions['activity'] =
+                v.lifeState === 'REPAIRING'
+                  ? 'REPAIR'
+                  : v.lifeState === 'WORKING'
+                  ? 'WORK'
+                  : v.lifeState === 'CARRYING'
+                  ? 'CARRY'
+                  : v.lifeState === 'LEAVING_HOME' || v.lifeState === 'GOING_HOME'
+                  ? 'ENTERING'
+                  : 'WALK';
+              drawVillagerSprite(ctx, vs.sx, vs.sy, st.era, v.phase, {
+                activity,
+                facingLeft: v.facingLeft,
+                tool: v.activeTool,
+                alpha: v.alpha,
+              });
               if (v.workSparkUntil > now) {
-                const progress = 1 - (v.workSparkUntil - now) / 1100;
-                const spread = 4 + progress * 9;
+                const cycle = ((now / 380) % 1);
+                const spread = 4 + cycle * 8;
                 ctx.save();
-                ctx.globalAlpha = Math.max(0, 1 - progress);
+                ctx.globalAlpha = Math.max(0.15, 1 - cycle);
                 ctx.fillStyle = '#FDE047';
                 ctx.fillRect(Math.round(vs.sx - spread), Math.round(vs.sy - 14 - spread * 0.5), 2, 2);
                 ctx.fillRect(Math.round(vs.sx + spread), Math.round(vs.sy - 13 - spread * 0.4), 2, 2);
@@ -809,16 +1198,44 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
         }
       }
 
-      // Animated Austronesian outrigger boats gliding along explored sea tiles once a dock exists
-      const hasDock = st.tiles.some((t) => t.explored && t.building?.type === 'dermaga_barter');
+      // Draw crisp Zone Callout labels at cluster centroids when ZONA overlay is active
+      if (activeOverlay === 'ZONA') {
+        ctx.save();
+        ctx.font = 'bold 10px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const [zId, acc] of zoneAccum.entries()) {
+          if (acc.count < 3) continue;
+          const cxLabel = Math.round(acc.sx / acc.count);
+          const cyLabel = Math.round(acc.sy / acc.count - 14);
+          const zMeta = ZONE_META[zId];
+          const tw = Math.ceil(ctx.measureText(zMeta.label).width);
+          const bw = tw + 16;
+          ctx.fillStyle = 'rgba(18, 22, 25, 0.90)';
+          ctx.fillRect(cxLabel - bw / 2, cyLabel - 9, bw, 18);
+          ctx.strokeStyle = zMeta.color;
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(cxLabel - bw / 2, cyLabel - 9, bw, 18);
+          ctx.fillStyle = '#F8FAFC';
+          ctx.fillText(zMeta.label, cxLabel, cyLabel + 0.5);
+        }
+        ctx.restore();
+      }
+
+      // Animated Austronesian outrigger boats gliding along explored sea tiles once a dock or shipyard exists
+      const hasDock = st.tiles.some(
+        (t) =>
+          t.explored &&
+          (t.building?.type === 'dermaga_barter' || t.building?.type === 'galangan_cadik')
+      );
       if (hasDock) {
         const seaTiles = st.tiles.filter((t) => t.explored && t.biome === 'laut');
         if (seaTiles.length > 0) {
-          const boatCount = Math.min(4, 1 + (st.activeExpeditions?.length ?? 0));
+          const boatCount = Math.min(5, 1 + (st.activeExpeditions?.length ?? 0));
           const bannerCol = st.identity?.bannerColor ?? '#D98A2B';
           for (let i = 0; i < boatCount; i++) {
             const seed = seaTiles[Math.floor(((i + 0.5) / boatCount) * seaTiles.length)];
-            const route = buildSeaRoute(st.tiles, st.gridSize, seed, 5);
+            const route = buildSeaRoute(st.tiles, st.gridSize, seed, 6);
             if (route.length === 1) {
               const p0 = isoToScreen(route[0].x, route[0].y);
               drawOutriggerBoatSprite(
@@ -849,9 +1266,9 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
         }
       }
 
-      // Draw Tribe Settlement Banner Nameplate over central hearth (7,7)
+      // Draw Tribe Settlement Banner Nameplate over central hearth START_CENTER
       if (interactive && st.identity) {
-        const centerPos = isoToScreen(7, 7);
+        const centerPos = isoToScreen(START_CENTER.x, START_CENTER.y);
         const label = st.identity.tribeName;
         ctx.save();
         ctx.font = 'bold 10px "Silkscreen", monospace';
@@ -952,16 +1369,19 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
           const bType = tile.building.type;
           const lightRadius =
             bType === 'api_unggun'
-              ? 68
+              ? 70
               : bType === 'tungku_perundagian'
               ? 62
-              : bType === 'pendopo_kedatuan'
+              : bType === 'pendopo_kedatuan' || bType === 'balai_aksara'
               ? 72
               : bType === 'rumah_panggung' ||
                 bType === 'abris_kulit' ||
                 bType === 'pengasapan' ||
-                bType === 'bengkel_tembikar'
-              ? 44
+                bType === 'bengkel_tembikar' ||
+                bType === 'balai_tabib' ||
+                bType === 'menara_pantau' ||
+                bType === 'pasar_barter'
+              ? 48
               : 0;
           if (lightRadius <= 0) continue;
 
@@ -971,7 +1391,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
           const grad = ctx.createRadialGradient(sx, sy - 10, 3, sx, sy - 10, r);
           const alpha =
             firelightStrength *
-            (bType === 'api_unggun' || bType === 'tungku_perundagian' ? 0.42 : 0.28);
+            (bType === 'api_unggun' || bType === 'tungku_perundagian' ? 0.44 : 0.30);
           grad.addColorStop(0, `rgba(255, 210, 110, ${alpha.toFixed(2)})`);
           grad.addColorStop(0.5, `rgba(235, 130, 42, ${(alpha * 0.5).toFixed(2)})`);
           grad.addColorStop(1, 'rgba(235, 130, 42, 0)');
@@ -1061,6 +1481,57 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
       } else if (weather === 'KEMARAU_PANJANG') {
         ctx.fillStyle = 'rgba(217, 138, 43, 0.06)';
         ctx.fillRect(0, 0, w, h);
+      }
+
+      // Render Interactive 24x24 Minimap Canvas (when mounted)
+      const mini = minimapCanvasRef.current;
+      if (interactive && mini) {
+        const mCtx = mini.getContext('2d');
+        if (mCtx) {
+          const mw = mini.width;
+          const mh = mini.height;
+          const cell = mw / st.gridSize;
+          mCtx.fillStyle = '#0D1318';
+          mCtx.fillRect(0, 0, mw, mh);
+
+          for (const t of st.tiles) {
+            const pxX = Math.floor(t.x * cell);
+            const pxY = Math.floor(t.y * cell);
+            const pxS = Math.ceil(cell);
+            if (!t.explored) {
+              mCtx.fillStyle = '#18232A';
+              mCtx.fillRect(pxX, pxY, pxS, pxS);
+              continue;
+            }
+            mCtx.fillStyle = MINIMAP_BIOME_COLOR[t.biome];
+            mCtx.fillRect(pxX, pxY, pxS, pxS);
+            if (t.building) {
+              mCtx.fillStyle =
+                t.building.type === 'api_unggun'
+                  ? '#FEF08A'
+                  : t.building.type === 'jembatan_bambu'
+                  ? '#D1AB66'
+                  : '#F5B553';
+              mCtx.fillRect(pxX + 1, pxY + 1, Math.max(2, pxS - 1), Math.max(2, pxS - 1));
+            } else if (t.site && !t.siteClaimed) {
+              mCtx.fillStyle = '#38BDF8';
+              mCtx.fillRect(pxX + 1, pxY + 1, Math.max(2, pxS - 1), Math.max(2, pxS - 1));
+            } else if (t.fauna) {
+              mCtx.fillStyle = FAUNA_DATA[t.fauna.type].predator ? '#F87171' : '#E2E8F0';
+              mCtx.fillRect(pxX + 1, pxY + 1, 2, 2);
+            }
+          }
+
+          // Camera center crosshair box on minimap
+          const centerIso = screenToIso(-cam.x, -cam.y);
+          const halfSpan = Math.max(2.2, Math.min(8, 5.5 / cam.zoom));
+          const vx = (centerIso.x - halfSpan) * cell;
+          const vy = (centerIso.y - halfSpan) * cell;
+          const vs = halfSpan * 2 * cell;
+          mCtx.strokeStyle = '#F5B553';
+          mCtx.lineWidth = 1.5;
+          mCtx.strokeRect(vx, vy, vs, vs);
+        }
       }
 
       rafId = requestAnimationFrame(render);
@@ -1262,7 +1733,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
   };
 
   const adjustZoom = (delta: number) => {
-    const nextZoom = Math.max(0.6, Math.min(2.2, cameraRef.current.zoom + delta));
+    const nextZoom = Math.max(0.55, Math.min(2.2, cameraRef.current.zoom + delta));
     const clamped = clampCamera(cameraRef.current.x, cameraRef.current.y);
     cameraRef.current = { x: clamped.x, y: clamped.y, zoom: nextZoom };
     setZoomDisplay(Math.round(nextZoom * 100));
@@ -1270,9 +1741,30 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
 
   const recenterCamera = () => {
     const z = getIdealZoom();
-    cameraRef.current = { x: 0, y: -230, zoom: z };
+    cameraRef.current = { x: DEFAULT_CAM_X, y: DEFAULT_CAM_Y, zoom: z };
     setZoomDisplay(Math.round(z * 100));
   };
+
+  const panFromMinimapClient = useCallback(
+    (clientX: number, clientY: number) => {
+      const mini = minimapCanvasRef.current;
+      if (!mini) return;
+      const rect = mini.getBoundingClientRect();
+      const gx = Math.max(
+        0,
+        Math.min(state.gridSize - 1, ((clientX - rect.left) / rect.width) * state.gridSize)
+      );
+      const gy = Math.max(
+        0,
+        Math.min(state.gridSize - 1, ((clientY - rect.top) / rect.height) * state.gridSize)
+      );
+      const targetScreen = isoToScreen(gx, gy);
+      const clamped = clampCamera(-targetScreen.sx, -targetScreen.sy);
+      cameraRef.current.x = clamped.x;
+      cameraRef.current.y = clamped.y;
+    },
+    [state.gridSize]
+  );
 
   return (
     <div
@@ -1397,6 +1889,81 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
         </div>
       )}
 
+      {/* Interactive Corner Minimap (always visible on md+, toggleable on mobile) */}
+      {interactive && !placingBuilding && (
+        <div
+          className={`absolute right-3 top-3 sm:right-4 sm:top-4 z-10 flex flex-col items-end gap-1.5 ${
+            hideMobileControls ? 'hidden md:flex' : 'flex'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setMinimapOpenMobile((v) => !v)}
+            className="md:hidden min-w-[40px] min-h-[40px] flex items-center justify-center bg-[#1C2226]/92 border border-[#2E383F] rounded-lg text-slate-200 hover:text-[#F5B553] shadow-md cursor-pointer"
+            title="Buka/Tutup Peta Mini"
+            aria-label="Buka atau tutup peta mini"
+          >
+            <MapIcon className="w-4 h-4" />
+          </button>
+
+          <div
+            className={`${
+              minimapOpenMobile ? 'flex' : 'hidden md:flex'
+            } flex-col bg-[#141A1E]/94 border border-[#2E383F] rounded-lg p-1.5 shadow-xl`}
+          >
+            <div className="flex items-center justify-between px-1 pb-1 text-[10px] font-medium text-slate-300">
+              <span>Peta 24×24</span>
+              <span className="text-slate-500">Klik geser</span>
+            </div>
+            <canvas
+              ref={minimapCanvasRef}
+              width={120}
+              height={120}
+              className="w-[120px] h-[120px] rounded border border-[#273138] cursor-crosshair pixel-canvas"
+              onMouseDown={(e) => {
+                minimapDraggingRef.current = true;
+                panFromMinimapClient(e.clientX, e.clientY);
+              }}
+              onMouseMove={(e) => {
+                if (minimapDraggingRef.current) {
+                  panFromMinimapClient(e.clientX, e.clientY);
+                }
+              }}
+              onMouseUp={() => {
+                minimapDraggingRef.current = false;
+              }}
+              onMouseLeave={() => {
+                minimapDraggingRef.current = false;
+              }}
+              onTouchStart={(e) => {
+                if (e.touches[0]) {
+                  panFromMinimapClient(e.touches[0].clientX, e.touches[0].clientY);
+                }
+              }}
+              onTouchMove={(e) => {
+                if (e.touches[0]) {
+                  panFromMinimapClient(e.touches[0].clientX, e.touches[0].clientY);
+                }
+              }}
+            />
+            <div className="flex items-center justify-between gap-2 pt-1 px-0.5 text-[9px] text-slate-400">
+              <span className="flex items-center gap-1">
+                <span className="w-2 h-2 bg-[#F5B553] inline-block" />
+                Desa
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="w-2 h-2 bg-[#2D8CB2] inline-block" />
+                Air
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="w-2 h-2 bg-[#38BDF8] inline-block" />
+                Situs
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Compact Camera Controls & Weather Atmosphere Note */}
       {interactive && (
         <div
@@ -1406,7 +1973,7 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
         >
           {onChangeOverlay && (
             <div
-              className="flex items-center gap-0.5 bg-[#1C2226]/92 border border-[#2E383F] rounded-lg p-1 shadow-md"
+              className="flex items-center gap-0.5 bg-[#1C2226]/92 border border-[#2E383F] rounded-lg p-1 shadow-md overflow-x-auto max-w-[calc(100vw-24px)]"
               role="group"
               aria-label="Lapisan overlay peta"
             >
@@ -1424,7 +1991,9 @@ export const IsometricCanvas: React.FC<IsometricCanvasProps> = ({
                     onClick={() => onChangeOverlay(opt.id)}
                     className={`px-2 sm:px-2.5 min-h-[34px] sm:min-h-0 sm:py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
                       active
-                        ? opt.id === 'FLOOD'
+                        ? opt.id === 'ZONA'
+                          ? 'bg-amber-500/25 text-amber-200 border border-amber-400/60'
+                          : opt.id === 'FLOOD'
                           ? 'bg-sky-500/25 text-sky-200 border border-sky-400/60'
                           : opt.id === 'WARMTH'
                           ? 'bg-amber-500/25 text-amber-200 border border-amber-400/60'

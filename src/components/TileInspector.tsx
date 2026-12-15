@@ -15,6 +15,7 @@ import {
   getLevelMultiplier,
   getTile,
   MAX_BUILDING_LEVEL,
+  ZONE_META,
 } from '../game/engine';
 import { GameState, ResourceKey } from '../game/types';
 
@@ -173,6 +174,7 @@ export const TileInspector: React.FC<TileInspectorProps> = ({
           )}
           <p className="text-xs text-slate-400">
             Petak ({tile.x}, {tile.y}) · {biomeInfo.name}
+            {tile.zone ? ` · ${ZONE_META[tile.zone].label}` : ''}
             {tile.floodRisk && !state.sundalandFlooded ? ' · Rawan Banjir Es' : ''}
           </p>
         </div>

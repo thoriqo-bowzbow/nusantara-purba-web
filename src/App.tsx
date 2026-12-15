@@ -9,11 +9,14 @@ import { ActionDock, ActivePanel } from './components/ActionDock';
 import { BarterModal } from './components/BarterModal';
 import { BuildDrawer } from './components/BuildDrawer';
 import { EndScreen } from './components/EndScreen';
+import { EraCutsceneModal } from './components/EraCutsceneModal';
 import { EventModal } from './components/EventModal';
 import { useCloudSave } from './components/FirebaseProvider';
+import { HikayatModal } from './components/HikayatModal';
 import { HuntModal } from './components/HuntModal';
 import { IsometricCanvas } from './components/IsometricCanvas';
 import { LoginScreen } from './components/LoginScreen';
+import { StoryChapterModal } from './components/StoryChapterModal';
 import { SurvivalPanel } from './components/SurvivalPanel';
 import { TechTreeModal } from './components/TechTreeModal';
 import { TileInspector } from './components/TileInspector';
@@ -30,6 +33,7 @@ import {
   claimArchaeologySite,
   createNewGame,
   demolishBuilding,
+  dismissStoryCutscene,
   executeBarterDeal,
   executeHunt,
   exploreTile,
@@ -43,8 +47,11 @@ import {
   repairBuilding,
   researchTech,
   resolveHistoricalEvent,
+  resolveStoryChapter,
   resolveTurn,
   sendDiplomacyGift,
+  START_CENTER,
+  STORY_CHAPTER_MAP,
   upgradeBuilding,
 } from './game/engine';
 import { soundFX } from './game/sound';
@@ -60,6 +67,7 @@ import {
   TimeMode,
   TradeableResourceKey,
   TribeIdentity,
+  WorkerTask,
 } from './game/types';
 
 export default function App() {
@@ -72,6 +80,7 @@ export default function App() {
     activeSlotId,
     syncStatus,
     cloudError,
+    legacyClearedCount,
     setActiveSlotId,
     signInWithGoogle,
     signOutUser,
@@ -83,6 +92,7 @@ export default function App() {
 
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [activePanel, setActivePanel] = useState<ActivePanel>('NONE');
+  const [hikayatTab, setHikayatTab] = useState<'LEMBARAN' | 'UJIAN' | 'DEWAN' | null>(null);
   const [selectedTile, setSelectedTile] = useState<{ x: number; y: number } | null>(null);
   const [placingBuilding, setPlacingBuilding] = useState<BuildingType | null>(null);
   const [huntInitialTarget, setHuntInitialTarget] = useState<{ x: number; y: number } | null>(null);
@@ -91,7 +101,7 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [ambientMuted, setAmbientMuted] = useState(false);
   const [overlayMode, setOverlayMode] = useState<MapOverlayMode>('NONE');
-  const [workerTask, setWorkerTask] = useState<{ x: number; y: number; token: number } | null>(null);
+  const [workerTask, setWorkerTask] = useState<WorkerTask | null>(null);
   const [saveFlash, setSaveFlash] = useState(false);
   const [dayProgress, setDayProgress] = useState(0.08);
   const [timeSpeed, setTimeSpeed] = useState<0 | 1 | 2>(1);
@@ -111,8 +121,8 @@ export default function App() {
   const [voyageBanner, setVoyageBanner] = useState<string | null>(null);
   const [healMessage, setHealMessage] = useState<string | null>(null);
 
-  const dispatchWorker = useCallback((x: number, y: number) => {
-    setWorkerTask({ x, y, token: Date.now() + Math.random() });
+  const dispatchWorker = useCallback((x: number, y: number, kind: WorkerTask['kind'] = 'GATHER') => {
+    setWorkerTask({ x, y, kind, token: Date.now() + Math.random() });
   }, []);
 
   // Sync adaptive weather noise & Nusantara Slendro ambient music with live play state
@@ -196,27 +206,35 @@ export default function App() {
       return null;
     }
     if (gameState.tutorialStep === 0) {
-      // Suggest a nearby forest or resource tile near center (7,7)
+      // Suggest a nearby explored forest or resource tile near START_CENTER (11,10)
       const forest = gameState.tiles.find(
         (t) =>
+          t.explored &&
           !t.building &&
           !t.fauna &&
-          (t.biome === 'hutan_purba' || t.biome === 'tundra_es') &&
-          Math.abs(t.x - 7) <= 2 &&
-          Math.abs(t.y - 7) <= 2
+          (t.biome === 'hutan_purba' || t.biome === 'tundra_es' || t.biome === 'padang_rumput') &&
+          Math.abs(t.x - START_CENTER.x) <= 4 &&
+          Math.abs(t.y - START_CENTER.y) <= 4
       );
       if (forest) return { x: forest.x, y: forest.y, label: 'Klik & Kumpulkan' };
     }
     if (gameState.tutorialStep === 1) {
-      // Suggest an empty buildable tile adjacent to the campfire (7,7)
-      const adj = getNeighbors(gameState.tiles, 7, 7, gameState.gridSize).find(
-        (t) => !t.building && !t.fauna && t.biome !== 'sungai' && t.biome !== 'laut'
+      // Suggest an empty buildable tile adjacent to the central campfire START_CENTER (11,10)
+      const adj = getNeighbors(
+        gameState.tiles,
+        START_CENTER.x,
+        START_CENTER.y,
+        gameState.gridSize
+      ).find(
+        (t) => t.explored && !t.building && !t.fauna && t.biome !== 'sungai' && t.biome !== 'laut'
       );
       if (adj) return { x: adj.x, y: adj.y, label: 'Bangun Hunian di Sini' };
     }
     if (gameState.tutorialStep === 2) {
-      // Suggest a nearby Rusa herd (safest first hunt) or any fauna
-      const rusa = gameState.tiles.find((t) => t.explored && t.fauna?.type === 'rusa') ?? gameState.tiles.find((t) => t.explored && Boolean(t.fauna));
+      // Suggest a nearby Rusa herd (safest first hunt) or any explored fauna
+      const rusa =
+        gameState.tiles.find((t) => t.explored && t.fauna?.type === 'rusa') ??
+        gameState.tiles.find((t) => t.explored && Boolean(t.fauna));
       if (rusa) return { x: rusa.x, y: rusa.y, label: 'Target Berburu' };
     }
     return null;
@@ -269,6 +287,7 @@ export default function App() {
     setDayProgress(0.08);
     setTimeSpeed(1);
     setActivePanel('NONE');
+    setHikayatTab(null);
     setSelectedTile(null);
     setPlacingBuilding(null);
     setLastHuntReport(null);
@@ -291,6 +310,7 @@ export default function App() {
     setWorkerTask(null);
     setVoyageBanner(null);
     setActivePanel('NONE');
+    setHikayatTab(null);
     setSelectedTile(null);
     setPlacingBuilding(null);
   };
@@ -418,7 +438,8 @@ export default function App() {
       return;
     }
     soundFX.build();
-    dispatchWorker(x, y);
+    soundFX.repairHammer();
+    dispatchWorker(x, y, 'BUILD');
     const updated = advanceTutorialIf(
       res.state,
       1,
@@ -442,7 +463,7 @@ export default function App() {
       return;
     }
     soundFX.gather();
-    dispatchWorker(x, y);
+    dispatchWorker(x, y, 'GATHER');
     const updated = advanceTutorialIf(
       res.state,
       0,
@@ -469,7 +490,7 @@ export default function App() {
       return;
     }
     soundFX.gather();
-    dispatchWorker(x, y);
+    dispatchWorker(x, y, 'EXPLORE');
     setGameState(res.state);
     if (res.feedback) pushFeedback(res.feedback);
   };
@@ -483,7 +504,7 @@ export default function App() {
       return;
     }
     soundFX.siteDiscover();
-    dispatchWorker(x, y);
+    dispatchWorker(x, y, 'CLAIM');
     setGameState(res.state);
     if (res.feedback) pushFeedback(res.feedback);
     if (res.message) showToast(res.message, 'SUCCESS');
@@ -500,8 +521,8 @@ export default function App() {
       showToast(res.error, 'ERROR');
       return;
     }
-    soundFX.build();
-    dispatchWorker(x, y);
+    soundFX.repairHammer();
+    dispatchWorker(x, y, 'UPGRADE');
     setGameState(res.state);
     if (res.feedback) pushFeedback(res.feedback);
   };
@@ -514,8 +535,8 @@ export default function App() {
       showToast(res.error, 'ERROR');
       return;
     }
-    soundFX.build();
-    dispatchWorker(x, y);
+    soundFX.repairHammer();
+    dispatchWorker(x, y, 'REPAIR');
     setGameState(res.state);
     if (res.feedback) pushFeedback(res.feedback);
   };
@@ -700,6 +721,9 @@ export default function App() {
           first.outcome === 'BADAI' ? 'ERROR' : 'SUCCESS'
         );
       }
+      if (updated.story?.activeChapterId && updated.story.activeChapterId !== gameState.story?.activeChapterId) {
+        soundFX.storyChime();
+      }
       if (updated.phase === 'VICTORY' && gameState.phase !== 'VICTORY') {
         soundFX.eraAdvance();
       }
@@ -712,7 +736,12 @@ export default function App() {
   }, [handleEndTurn]);
 
   const autoPaused = Boolean(
-    activePanel !== 'NONE' || gameState?.activeEvent || gameState?.phase !== 'PLAYING'
+    activePanel !== 'NONE' ||
+      hikayatTab !== null ||
+      gameState?.story?.pendingCutscene ||
+      gameState?.story?.activeChapterId ||
+      gameState?.activeEvent ||
+      gameState?.phase !== 'PLAYING'
   );
 
   // Mode Per Hari: map remaining daily labor to Pagi (0.08) -> Siang -> Sore -> Malam (0.86)
@@ -757,6 +786,33 @@ export default function App() {
     setGameState(next);
   };
 
+  const handleDismissCutscene = () => {
+    if (!gameState) return;
+    soundFX.storyChime();
+    const next = dismissStoryCutscene(gameState);
+    setGameState(next);
+  };
+
+  const handleResolveStoryChapter = (choiceId: string) => {
+    if (!gameState) return;
+    const res = resolveStoryChapter(gameState, choiceId);
+    if (res.state === gameState) {
+      soundFX.error();
+      showToast(res.message, 'ERROR');
+      return;
+    }
+    soundFX.storyChime();
+    setGameState(res.state);
+    if (res.message) showToast(res.message, 'SUCCESS');
+  };
+
+  const handleOpenHikayat = (tab: 'LEMBARAN' | 'UJIAN' | 'DEWAN' = 'LEMBARAN') => {
+    soundFX.click();
+    setActivePanel('NONE');
+    setPlacingBuilding(null);
+    setHikayatTab(tab);
+  };
+
   const handleContinueEndless = () => {
     if (!gameState) return;
     soundFX.click();
@@ -786,6 +842,7 @@ export default function App() {
         cloudSaves={cloudSaves}
         activeSlotId={activeSlotId}
         cloudError={cloudError}
+        legacyClearedCount={legacyClearedCount}
         onSelectCloudSlot={setActiveSlotId}
         onSignOut={signOutUser}
         onRefreshCloud={refreshCloudSaves}
@@ -795,6 +852,10 @@ export default function App() {
       />
     );
   }
+
+  const pendingCutscene = gameState.story?.pendingCutscene ?? null;
+  const activeStoryChapter =
+    gameState.story?.activeChapterId ? STORY_CHAPTER_MAP[gameState.story.activeChapterId] ?? null : null;
 
   return (
     <div className="h-[100dvh] w-screen flex flex-col bg-[#121619] text-[#E6ECEF] overflow-hidden">
@@ -811,6 +872,7 @@ export default function App() {
         onToggleMute={handleToggleMute}
         onToggleAmbient={handleToggleAmbient}
         onToggleTutorial={handleToggleTutorial}
+        onOpenHikayat={handleOpenHikayat}
         onSave={handleSave}
         onReturnTitle={handleReturnTitle}
       />
@@ -966,6 +1028,7 @@ export default function App() {
           state={gameState}
           onResearch={handleResearchTech}
           onAdoptDoctrine={handleAdoptDoctrine}
+          onOpenHikayat={handleOpenHikayat}
           onClose={() => handleSelectPanel('NONE')}
         />
       )}
@@ -1000,8 +1063,35 @@ export default function App() {
         />
       )}
 
-      {/* Historical Event Decision Modal */}
-      {gameState.activeEvent && gameState.phase === 'PLAYING' && (
+      {/* Kitab Hikayat 3-Tab Archive Modal */}
+      {hikayatTab && gameState.phase === 'PLAYING' && (
+        <HikayatModal
+          state={gameState}
+          initialTab={hikayatTab}
+          onClose={() => setHikayatTab(null)}
+        />
+      )}
+
+      {/* Priority 1: Atmospheric Prolog / Epilog Era Cutscene */}
+      {pendingCutscene && gameState.phase === 'PLAYING' && (
+        <EraCutsceneModal
+          cutscene={pendingCutscene}
+          tribeName={gameState.identity.tribeName}
+          onContinue={handleDismissCutscene}
+        />
+      )}
+
+      {/* Priority 2: Serialized Long Story Chapter (Sidang Dewan) */}
+      {!pendingCutscene && activeStoryChapter && gameState.phase === 'PLAYING' && (
+        <StoryChapterModal
+          state={gameState}
+          chapter={activeStoryChapter}
+          onChoose={handleResolveStoryChapter}
+        />
+      )}
+
+      {/* Priority 3: Historical Event Decision Modal */}
+      {!pendingCutscene && !activeStoryChapter && gameState.activeEvent && gameState.phase === 'PLAYING' && (
         <EventModal state={gameState} event={gameState.activeEvent} onChoose={handleResolveEvent} />
       )}
 

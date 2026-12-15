@@ -26,6 +26,7 @@ interface TitleScreenProps {
   cloudSaves: CloudSaveRecord[];
   activeSlotId: CloudSaveSlotId;
   cloudError: string | null;
+  legacyClearedCount?: number;
   onSelectCloudSlot: (slotId: CloudSaveSlotId) => void;
   onSignOut: () => Promise<void>;
   onRefreshCloud: () => Promise<void>;
@@ -106,6 +107,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   cloudSaves,
   activeSlotId,
   cloudError,
+  legacyClearedCount = 0,
   onSelectCloudSlot,
   onSignOut,
   onRefreshCloud,
@@ -254,6 +256,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               {cloudLoading ? 'Memuat slot...' : `${cloudSaves.length}/3 slot terisi`}
             </span>
           </div>
+
+          {legacyClearedCount > 0 && (
+            <div className="text-[11px] px-3 py-2 rounded-md border bg-[#261F13]/90 border-[#D98A2B]/55 text-amber-200 leading-relaxed">
+              {legacyClearedCount} arsip versi lama (peta 16×16) telah dibersihkan otomatis untuk pembaruan besar <strong className="text-[#FDE68A]">Edisi Hikayat Panjang (Peta 24×24, 24 Bangunan, 28 Ilmu & 15 Babak Cerita)</strong>. Mulai peradaban barumu di bawah!
+            </div>
+          )}
 
           {cloudError && (
             <div className="text-[11px] px-3 py-2 rounded-md border bg-[#2C1719]/80 border-rose-500/40 text-rose-200">

@@ -3,7 +3,8 @@
 import { TECH_MAP } from '../data';
 import type { ActiveExpedition, DayPhase, GameState, WorldTile } from '../types';
 
-export const GRID_SIZE = 16;
+export const GRID_SIZE = 24;
+export const START_CENTER = { x: 11, y: 10 } as const;
 export const BASE_STORAGE_CAPACITY = 45;
 export const MAX_BUILDING_LEVEL = 3;
 export const MAX_BARTERS_PER_TURN = 2;
@@ -29,8 +30,12 @@ export function getEffectiveLaborMax(
   return Math.max(1, population - injuredCount - atSea);
 }
 
-export function getMaxBartersPerTurn(state?: Pick<GameState, 'activeDoctrines'>): number {
-  return MAX_BARTERS_PER_TURN + (state?.activeDoctrines?.KEDATUAN === 'konfederasi_maritim' ? 1 : 0);
+export function getMaxBartersPerTurn(
+  state?: Pick<GameState, 'activeDoctrines'> & { tiles?: WorldTile[] }
+): number {
+  const doctrineBonus = state?.activeDoctrines?.KEDATUAN === 'konfederasi_maritim' ? 1 : 0;
+  const hasPasarBarter = state?.tiles?.some((t) => t.building?.type === 'pasar_barter') ? 1 : 0;
+  return MAX_BARTERS_PER_TURN + doctrineBonus + hasPasarBarter;
 }
 
 export function getLevelMultiplier(level: number): number {

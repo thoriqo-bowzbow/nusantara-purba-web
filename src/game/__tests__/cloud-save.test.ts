@@ -38,11 +38,12 @@ describe('Cloud Save Payload & Blueprint Compliance', () => {
     expect(payload.ownerId).toBe('user_abc123');
     expect(payload.slotId).toBe('slot-1');
     expect(payload.schemaVersion).toBe(CLOUD_SAVE_SCHEMA_VERSION);
+    expect(CLOUD_SAVE_SCHEMA_VERSION).toBe(2);
     expect(payload.createdAt).toBe(token);
     expect(payload.updatedAt).toBe(token);
     expect(typeof payload.state).toBe('object');
     expect(Array.isArray((payload.state as { tiles: unknown[] }).tiles)).toBe(true);
-    expect((payload.state as { tiles: unknown[] }).tiles).toHaveLength(256);
+    expect((payload.state as { tiles: unknown[] }).tiles).toHaveLength(576);
 
     // Ensure no undefined values remain anywhere in the nested map
     const checkNoUndefined = (val: unknown): void => {
@@ -109,10 +110,14 @@ describe('Cloud Save Payload & Blueprint Compliance', () => {
     expect(parsed).not.toBeNull();
     expect(parsed?.slotId).toBe('slot-3');
     expect(parsed?.turn).toBe(afterTurn.turn);
-    expect(parsed?.state.tiles).toHaveLength(256);
+    expect(parsed?.state.tiles).toHaveLength(576);
     expect(parsed?.state.resources.panganSegar).toBe(afterTurn.resources.panganSegar);
     expect(computeCloudSaveSignature(parsed!.state)).toBe(computeCloudSaveSignature(afterTurn));
     expect(computeCloudSaveSignature(initial)).not.toBe(computeCloudSaveSignature(afterTurn));
+
+    // Legacy v1 cloud saves (16x16) are rejected so clean v2 migration runs automatically
+    const legacyV1Payload = { ...payload, schemaVersion: 1 };
+    expect(parseCloudSaveDoc('slot-legacy', legacyV1Payload)).toBeNull();
   });
 
   it('strips undefined properties and non-finite numbers recursively', () => {

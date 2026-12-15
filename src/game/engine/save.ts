@@ -17,6 +17,7 @@ import {
   TRADEABLE_KEYS,
   WEATHER_META,
 } from '../data';
+import { STORY_CHAPTER_MAP, ZONE_META } from '../storyData';
 import type {
   ActiveExpedition,
   ArchaeologySiteId,
@@ -28,11 +29,14 @@ import type {
   PendingEventChain,
   ResourceKey,
   Resources,
+  StoryLogEntry,
+  StoryState,
   TimeMode,
   TradeableResourceKey,
   TribeIdentity,
   TribeState,
   WorldTile,
+  ZoneId,
 } from '../types';
 import {
   FLOOD_COUNTDOWN_TURNS,
@@ -78,6 +82,7 @@ export function validateAndHydrateGameState(raw: unknown): GameState | null {
       ...t,
       x: toSafeInt(t.x, i % GRID_SIZE, 0, GRID_SIZE - 1),
       y: toSafeInt(t.y, Math.floor(i / GRID_SIZE), 0, GRID_SIZE - 1),
+      zone: typeof t.zone === 'string' && t.zone in ZONE_META ? (t.zone as ZoneId) : undefined,
       fertility: toSafeInt(t.fertility, 50, 0, 100),
       resourceAmount: toSafeInt(t.resourceAmount, 0, 0, 500),
       explored: typeof t.explored === 'boolean' ? t.explored : true,
@@ -244,6 +249,56 @@ export function validateAndHydrateGameState(raw: unknown): GameState | null {
   const validTimeMode: TimeMode =
     parsed.timeMode === 'REAL_TIME' ? 'REAL_TIME' : 'TURN_BASED';
 
+  const rawStory = parsed.story as Partial<StoryState> | undefined;
+  const cleanStoryEntries: StoryLogEntry[] = Array.isArray(rawStory?.entries)
+    ? rawStory.entries
+        .filter(
+          (e): e is StoryLogEntry =>
+            Boolean(
+              e &&
+                typeof e === 'object' &&
+                typeof e.chapterId === 'string' &&
+                typeof e.title === 'string' &&
+                typeof e.choiceLabel === 'string'
+            )
+        )
+        .slice(0, 30)
+    : [];
+  const cleanStory: StoryState = {
+    eraEnteredTurn: toSafeInt(rawStory?.eraEnteredTurn, 1, 1, 99999),
+    activeChapterId:
+      typeof rawStory?.activeChapterId === 'string' && rawStory.activeChapterId in STORY_CHAPTER_MAP
+        ? rawStory.activeChapterId
+        : null,
+    completedChapters: Array.isArray(rawStory?.completedChapters)
+      ? Array.from(
+          new Set(
+            rawStory.completedChapters.filter(
+              (id): id is string => typeof id === 'string' && id in STORY_CHAPTER_MAP
+            )
+          )
+        )
+      : [],
+    legacyFlags: Array.isArray(rawStory?.legacyFlags)
+      ? Array.from(new Set(rawStory.legacyFlags.filter((id): id is string => typeof id === 'string'))).slice(0, 40)
+      : [],
+    titles: Array.isArray(rawStory?.titles)
+      ? Array.from(new Set(rawStory.titles.filter((t): t is string => typeof t === 'string'))).slice(0, 12)
+      : [],
+    entries: cleanStoryEntries,
+    pendingCutscene:
+      rawStory?.pendingCutscene &&
+      typeof rawStory.pendingCutscene === 'object' &&
+      (rawStory.pendingCutscene.type === 'PROLOG' || rawStory.pendingCutscene.type === 'EPILOG') &&
+      rawStory.pendingCutscene.era in ERA_MAP
+        ? rawStory.pendingCutscene
+        : null,
+    queuedPrologEra:
+      typeof rawStory?.queuedPrologEra === 'string' && rawStory.queuedPrologEra in ERA_MAP
+        ? (rawStory.queuedPrologEra as EraId)
+        : null,
+  };
+
   return {
     ...(parsed as GameState),
     phase: validPhase,
@@ -263,7 +318,12 @@ export function validateAndHydrateGameState(raw: unknown): GameState | null {
     floodCountdown,
     floodStage,
     volcanicFertilityTurns: toSafeInt(parsed.volcanicFertilityTurns, 0, 0, 20),
-    bartersThisTurn: toSafeInt(parsed.bartersThisTurn, 0, 0, getMaxBartersPerTurn({ activeDoctrines: cleanDoctrines })),
+    bartersThisTurn: toSafeInt(
+      parsed.bartersThisTurn,
+      0,
+      0,
+      getMaxBartersPerTurn({ activeDoctrines: cleanDoctrines, tiles: validTiles })
+    ),
     barteredTribeIdsThisTurn: Array.isArray(parsed.barteredTribeIdsThisTurn)
       ? parsed.barteredTribeIdsThisTurn.filter((id): id is string => typeof id === 'string')
       : [],
@@ -295,6 +355,7 @@ export function validateAndHydrateGameState(raw: unknown): GameState | null {
       ? parsed.eventFlags.filter((id): id is string => typeof id === 'string').slice(0, 40)
       : [],
     pendingEventChain: cleanPendingChain,
+    story: cleanStory,
     chronicle: Array.isArray(parsed.chronicle) ? parsed.chronicle.slice(0, 60) : [],
     activeEvent:
       parsed.activeEvent &&

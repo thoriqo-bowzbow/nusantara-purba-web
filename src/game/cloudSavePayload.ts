@@ -6,7 +6,7 @@ import type { ClanId, Difficulty, EraId, GameState } from './types';
 export const CLOUD_SAVE_SLOTS = ['slot-1', 'slot-2', 'slot-3'] as const;
 export type CloudSaveSlotId = (typeof CLOUD_SAVE_SLOTS)[number];
 
-export const CLOUD_SAVE_SCHEMA_VERSION = 1;
+export const CLOUD_SAVE_SCHEMA_VERSION = 2;
 
 // Blueprint-synchronized limits (mirroring firebase-blueprint.json & firestore.rules)
 export const DISPLAY_NAME_MAX_LEN = 80;
@@ -201,6 +201,11 @@ export function computeCloudSaveSignature(state: GameState): string {
     state.tutorialDismissed ? 1 : 0,
     state.activeEvent?.id ?? '',
     state.chronicle[0]?.id ?? '',
+    state.story?.activeChapterId ?? '',
+    state.story?.completedChapters?.length ?? 0,
+    state.story?.legacyFlags?.length ?? 0,
+    state.story?.entries?.length ?? 0,
+    state.story?.pendingCutscene?.type ?? '',
   ].join('|');
 }
 
@@ -224,6 +229,9 @@ export function parseCloudSaveDoc(
   raw: Record<string, unknown> | undefined
 ): CloudSaveRecord | null {
   if (!raw || !isValidCloudSlotId(slotId)) return null;
+  if (typeof raw.schemaVersion === 'number' && raw.schemaVersion < CLOUD_SAVE_SCHEMA_VERSION) {
+    return null;
+  }
   const hydrated = validateAndHydrateGameState(raw.state);
   if (!hydrated) return null;
 

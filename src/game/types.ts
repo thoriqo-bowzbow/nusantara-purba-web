@@ -11,7 +11,29 @@ export type TimeMode = 'TURN_BASED' | 'REAL_TIME';
 
 export type DayPhase = 'PAGI' | 'SIANG' | 'SORE' | 'MALAM';
 
-export type MapOverlayMode = 'NONE' | 'FLOOD' | 'WARMTH' | 'FERTILITY';
+export type MapOverlayMode = 'NONE' | 'ZONA' | 'FLOOD' | 'WARMTH' | 'FERTILITY';
+
+export type ZoneId =
+  | 'PERUMAHAN'
+  | 'LADANG'
+  | 'SUNGAI'
+  | 'PERBUKITAN'
+  | 'RIMBA'
+  | 'PESISIR_LAUT';
+
+export type GrandEpochId =
+  | 'BERBURU_MERAMU'
+  | 'BERCOCOK_TANAM_PERUNDAGIAN'
+  | 'PROTO_SEJARAH_KEDATUAN';
+
+export type CouncilRole = 'TETUA' | 'PEMBURU' | 'TABIB' | 'UNDAGI' | 'NAKHODA' | 'PUJANGGA';
+
+export interface WorkerTask {
+  x: number;
+  y: number;
+  kind: 'BUILD' | 'REPAIR' | 'UPGRADE' | 'GATHER' | 'EXPLORE' | 'CLAIM';
+  token: number;
+}
 
 export type ClanId = 'sangiran' | 'maros' | 'bengawan' | 'sampung';
 
@@ -110,18 +132,27 @@ export type Elevation = 'laut' | 'rendah' | 'dataran' | 'tinggi';
 export type BuildingType =
   | 'api_unggun'
   | 'abris_kulit'
+  | 'balai_tabib'
+  | 'menara_pantau'
   | 'pengasapan'
   | 'pos_pemburu'
   | 'kemah_penebang'
+  | 'jembatan_bambu'
+  | 'tambak_garam'
   | 'rumah_panggung'
   | 'lumbung_pangan'
   | 'ladang_padi'
+  | 'kandang_ternak'
+  | 'saluran_irigasi'
   | 'bengkel_tembikar'
   | 'tambang_galian'
   | 'punden_berundak'
   | 'tungku_perundagian'
+  | 'pasar_barter'
   | 'dermaga_barter'
+  | 'galangan_cadik'
   | 'benteng_kayu'
+  | 'balai_aksara'
   | 'pendopo_kedatuan';
 
 export type FaunaType =
@@ -170,6 +201,7 @@ export interface WorldTile {
   y: number;
   elevation: Elevation;
   biome: BiomeType;
+  zone?: ZoneId;
   fertility: number; // 0-100
   resourceAmount: number; // Remaining natural wood/stone/ore
   building: BuildingInstance | null;
@@ -284,7 +316,7 @@ export interface BuildingDefinition {
   type: BuildingType;
   name: string;
   archaeologyNote: string;
-  category: 'HUNIAN' | 'PANGAN' | 'PRODUKSI' | 'BUDAYA';
+  category: 'HUNIAN' | 'PANGAN' | 'PRODUKSI' | 'INFRASTRUKTUR' | 'BUDAYA';
   era: EraId;
   requiredTech?: string;
   cost: Partial<Resources>;
@@ -381,8 +413,130 @@ export interface ChronicleEntry {
     | 'DESA'
     | 'PERISTIWA'
     | 'PELAYARAN'
-    | 'ADAT';
+    | 'ADAT'
+    | 'HIKAYAT';
   text: string;
+}
+
+export interface GrandEpochDef {
+  id: GrandEpochId;
+  roman: string;
+  name: string;
+  periodLabel: string;
+  eras: EraId[];
+  summary: string;
+  accentColor: string;
+}
+
+export interface CouncilMemberDef {
+  id: string;
+  era: EraId;
+  name: string;
+  title: string;
+  role: CouncilRole;
+  accentColor: string;
+  generationLabel: string;
+  lineageTemplate: string; // Supports {leader} & {tribe}
+  bio: string;
+}
+
+export interface StoryDialogueLine {
+  speakerId: string;
+  text: string;
+  requiresFlag?: string;
+}
+
+export interface StoryChoiceEffect {
+  resources?: Partial<Resources>;
+  healthDelta?: number;
+  warmthDelta?: number;
+  cohesionDelta?: number;
+  populationDelta?: number;
+  injuredDelta?: number;
+  reputationAllDelta?: number;
+  addFlag?: string;
+  addTitle?: string;
+  logSummary: string;
+}
+
+export interface StoryChoiceDef {
+  id: string;
+  label: string;
+  description: string;
+  costText?: string;
+  costs?: Partial<Record<EventCostKey, number>>;
+  effectHint: string;
+  riskHint?: string;
+  requiresFlag?: string;
+  requiresFlagLabel?: string;
+  effect: StoryChoiceEffect;
+}
+
+export interface StoryChapterDef {
+  id: string;
+  era: EraId;
+  actNumber: 1 | 2 | 3;
+  title: string;
+  subtitle: string;
+  archaeologyTag: string;
+  minTurnsInEra: number;
+  prologueLead: string;
+  memoryCallouts?: Array<{ flag: string; text: string }>;
+  dialogues: StoryDialogueLine[];
+  choices: StoryChoiceDef[];
+}
+
+export interface StoryLogEntry {
+  id: string;
+  chapterId: string;
+  era: EraId;
+  actNumber: 1 | 2 | 3;
+  turn: number;
+  yearLabel: string;
+  title: string;
+  choiceLabel: string;
+  summary: string;
+  legacyFlag?: string;
+}
+
+export interface StoryCutscene {
+  type: 'PROLOG' | 'EPILOG';
+  era: EraId;
+  nextEra?: EraId;
+  epochId: GrandEpochId;
+  headline: string;
+  periodLabel: string;
+  body: string[];
+  highlights: string[];
+  earnedTitle?: string;
+}
+
+export interface EraTrialCriterion {
+  id: string;
+  label: string;
+  done: boolean;
+  detail: string;
+}
+
+export interface EraTrialStatus {
+  era: EraId;
+  title: string;
+  subtitle: string;
+  passed: boolean;
+  completedCount: number;
+  totalCount: number;
+  criteria: EraTrialCriterion[];
+}
+
+export interface StoryState {
+  eraEnteredTurn: number;
+  activeChapterId: string | null;
+  completedChapters: string[];
+  legacyFlags: string[];
+  titles: string[];
+  entries: StoryLogEntry[];
+  pendingCutscene: StoryCutscene | null;
+  queuedPrologEra: EraId | null;
 }
 
 export interface FloatingFeedback {
@@ -462,6 +616,7 @@ export interface GameState {
   seenEventIds: string[];
   eventFlags: string[];
   pendingEventChain: PendingEventChain | null;
+  story: StoryState;
   stats: {
     huntsWon: number;
     bartersCompleted: number;

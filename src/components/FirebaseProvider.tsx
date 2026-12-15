@@ -7,7 +7,7 @@ import {
   computeCloudSaveSignature,
   deleteCloudSave,
   ensureUserProfile,
-  listCloudSaves,
+  listCloudSavesWithCleanup,
   saveGameToCloud,
   signInWithGoogleAccount,
   signOutAccount,
@@ -25,6 +25,7 @@ interface CloudSaveContextValue {
   activeSlotId: CloudSaveSlotId;
   syncStatus: CloudSyncStatus;
   cloudError: string | null;
+  legacyClearedCount: number;
   setActiveSlotId: (slotId: CloudSaveSlotId) => void;
   signInWithGoogle: () => Promise<boolean>;
   signOutUser: () => Promise<void>;
@@ -66,6 +67,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [activeSlotId, setActiveSlotIdState] = useState<CloudSaveSlotId>('slot-1');
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('IDLE');
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [legacyClearedCount, setLegacyClearedCount] = useState(0);
 
   const profileReadyUidRef = useRef<string | null>(null);
   const existingSlotsRef = useRef<Set<CloudSaveSlotId>>(new Set());
@@ -84,7 +86,10 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         await ensureUserProfile(signedInUser);
         profileReadyUidRef.current = signedInUser.uid;
       }
-      const records = await listCloudSaves(signedInUser.uid);
+      const { records, legacyClearedCount: cleared } = await listCloudSavesWithCleanup(signedInUser.uid);
+      if (cleared > 0) {
+        setLegacyClearedCount(cleared);
+      }
       setCloudSaves(records);
       existingSlotsRef.current = new Set(records.map((r) => r.slotId));
       const sigMap: Partial<Record<CloudSaveSlotId, string>> = {};
@@ -254,6 +259,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       activeSlotId,
       syncStatus,
       cloudError,
+      legacyClearedCount,
       setActiveSlotId,
       signInWithGoogle,
       signOutUser,
@@ -270,6 +276,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       cloudLoading,
       cloudSaves,
       deleteCloudSlot,
+      legacyClearedCount,
       markSlotSynced,
       refreshCloudSaves,
       saveToCloudSlot,

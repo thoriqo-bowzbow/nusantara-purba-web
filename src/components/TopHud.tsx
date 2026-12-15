@@ -13,6 +13,7 @@ import {
   LogOut,
   Moon,
   Music,
+  ScrollText,
   Shield,
   Sun,
   Sunrise,
@@ -23,7 +24,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { ERA_MAP, SEASON_LABELS, WEATHER_META } from '../game/data';
-import { formatYear, getDayPhase } from '../game/engine';
+import { evaluateEraTrial, formatYear, getDayPhase, getEraChapters } from '../game/engine';
 import { DayPhase, GameState, TurnProjection } from '../game/types';
 import { ClanEmblem } from './ClanEmblem';
 
@@ -39,6 +40,7 @@ interface TopHudProps {
   onToggleMute: () => void;
   onToggleAmbient: () => void;
   onToggleTutorial: () => void;
+  onOpenHikayat: (tab?: 'LEMBARAN' | 'UJIAN' | 'DEWAN') => void;
   onSave: () => void;
   onReturnTitle: () => void;
 }
@@ -75,6 +77,7 @@ export const TopHud: React.FC<TopHudProps> = ({
   onToggleMute,
   onToggleAmbient,
   onToggleTutorial,
+  onOpenHikayat,
   onSave,
   onReturnTitle,
 }) => {
@@ -82,6 +85,11 @@ export const TopHud: React.FC<TopHudProps> = ({
 
   const eraInfo = ERA_MAP[state.era];
   const dayInfo = getDayPhase(dayProgress);
+  const eraTrial = evaluateEraTrial(state, state.era);
+  const eraChapters = getEraChapters(state.era);
+  const eraChaptersDone = eraChapters.filter((c) =>
+    state.story?.completedChapters?.includes(c.id)
+  ).length;
   const totalFood = state.resources.panganSegar + state.resources.panganAwet;
   const netFood = projection.foodGain - projection.foodConsumption - projection.foodSpoilage;
   const warmthDeficit = projection.warmthProvided < projection.warmthTarget;
@@ -133,6 +141,20 @@ export const TopHud: React.FC<TopHudProps> = ({
 
           {/* Compact Right Triggers */}
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              onClick={() => onOpenHikayat('LEMBARAN')}
+              title={`Kitab Hikayat · Babak ${eraChaptersDone}/3 · Ujian ${eraTrial.completedCount}/${eraTrial.criteria.length}`}
+              className={`flex items-center gap-1 px-2 min-h-[36px] text-[11px] font-semibold rounded-md border whitespace-nowrap cursor-pointer ${
+                eraTrial.passed
+                  ? 'bg-[#172821] border-emerald-500/60 text-emerald-300'
+                  : 'bg-[#231F18] border-[#D98A2B]/60 text-[#F5B553]'
+              }`}
+            >
+              <ScrollText className="w-3.5 h-3.5 shrink-0" />
+              <span className="font-mono tabular-nums">
+                {eraChaptersDone}/3
+              </span>
+            </button>
             {hasWarning && (
               <button
                 onClick={() => setDetailOpen(true)}
@@ -511,6 +533,22 @@ export const TopHud: React.FC<TopHudProps> = ({
 
         {/* Zone 3: Real Functional Controls */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => onOpenHikayat('LEMBARAN')}
+            title={`Buka Kitab Hikayat · Babak ${eraChaptersDone}/3 · Ujian Zaman ${eraTrial.completedCount}/${eraTrial.criteria.length}`}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              eraTrial.passed
+                ? 'bg-[#172821] hover:bg-[#1E352B] border-emerald-500/60 text-emerald-200'
+                : 'bg-[#252018] hover:bg-[#31291D] border-[#D98A2B]/65 text-[#FDE68A]'
+            }`}
+          >
+            <ScrollText className="w-3.5 h-3.5 text-[#F5B553]" />
+            <span>Hikayat</span>
+            <span className="font-mono tabular-nums text-[11px] opacity-85">
+              {eraChaptersDone}/3 · {eraTrial.completedCount}/{eraTrial.criteria.length}
+            </span>
+          </button>
+
           <button
             onClick={onToggleTutorial}
             title="Tampilkan atau sembunyikan Panduan Bermain"

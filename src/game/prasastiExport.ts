@@ -1,9 +1,10 @@
 // Generates a downloadable 1200x630 carved andesite & gold "Kartu Prasasti" PNG card
-// summarizing the player's chronicle alongside an isometric miniature of their 16x16 map.
+// summarizing the player's chronicle alongside an isometric miniature of their map.
 
 import { ARTIFACTS, DOCTRINE_MAP, VICTORY_META } from './content';
 import { CLAN_MAP, ERA_MAP, TECHNOLOGIES } from './data';
 import { formatYear } from './engine/core';
+import { STORY_CHAPTERS } from './storyData';
 import type { BiomeType, GameState } from './types';
 
 const MINIMAP_BIOME_COLOR: Record<BiomeType, string> = {
@@ -169,9 +170,9 @@ export function renderPrasastiDataUrl(state: GameState): string {
     { label: 'DURASI KRONIK', value: `${state.turn} Musim` },
     { label: 'PUNCAK POPULASI', value: `${state.stats.peakPopulation} Jiwa` },
     { label: 'TEKNOLOGI', value: `${state.unlockedTechs.length}/${TECHNOLOGIES.length}` },
+    { label: 'BABAK HIKAYAT', value: `${state.story?.completedChapters?.length ?? 0}/${STORY_CHAPTERS.length}` },
     { label: 'ARTEFAK MUSEUM', value: `${state.unlockedArtifacts.length}/${ARTIFACTS.length}` },
     { label: 'EKSPEDISI CADIK', value: `${state.expeditionsCompleted} Pelayaran` },
-    { label: 'SITUS ARKEOLOGI', value: `${state.discoveredSites.length}/4 Situs` },
   ];
 
   const cardW = 176;
@@ -198,36 +199,39 @@ export function renderPrasastiDataUrl(state: GameState): string {
     ctx.fillText(kpi.value, kx + 14, ky + 55);
   });
 
-  // Active doctrines section
-  ctx.fillStyle = '#9D9382';
-  ctx.font = '700 11px system-ui, -apple-system, sans-serif';
-  ctx.fillText('HUKUM ADAT YANG DITETAPKAN', leftX, 466);
-
+  // Legacy titles & doctrines section
+  const earnedTitles = state.story?.titles ?? [];
   const chosenDoctrines = Object.values(state.activeDoctrines ?? [])
     .map((id) => (id ? DOCTRINE_MAP[id]?.name : ''))
     .filter(Boolean);
+  const honors = [...earnedTitles, ...chosenDoctrines].slice(0, 6);
 
-  ctx.font = '600 14px system-ui, -apple-system, sans-serif';
-  if (chosenDoctrines.length === 0) {
+  ctx.fillStyle = '#9D9382';
+  ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+  ctx.fillText('GELAR WARISAN & HUKUM ADAT', leftX, 466);
+
+  ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+  if (honors.length === 0) {
     ctx.fillStyle = '#7E7668';
-    ctx.fillText('Belum menetapkan hukum adat khusus.', leftX, 492);
+    ctx.fillText('Belum mengukir gelar warisan khusus.', leftX, 492);
   } else {
     let pillX = leftX;
     let pillY = 478;
-    for (const name of chosenDoctrines) {
+    for (const name of honors) {
       const textW = ctx.measureText(name).width;
-      const pw = textW + 22;
+      const pw = textW + 20;
       if (pillX + pw > leftX + 565) {
         pillX = leftX;
-        pillY += 34;
+        pillY += 32;
       }
+      if (pillY > 544) break;
       ctx.fillStyle = `${accent}1E`;
       ctx.strokeStyle = `${accent}66`;
-      drawRoundRect(ctx, pillX, pillY, pw, 26, 13);
+      drawRoundRect(ctx, pillX, pillY, pw, 25, 6);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#F3E6C8';
-      ctx.fillText(name, pillX + 11, pillY + 18);
+      ctx.fillText(name, pillX + 10, pillY + 17);
       pillX += pw + 8;
     }
   }
@@ -246,12 +250,13 @@ export function renderPrasastiDataUrl(state: GameState): string {
 
   ctx.fillStyle = '#B8AD99';
   ctx.font = '700 11px system-ui, -apple-system, sans-serif';
-  ctx.fillText('PETA AKHIR PERMUKIMAN (16×16)', mapBoxX + 20, mapBoxY + 28);
+  ctx.fillText(`PETA AKHIR PERMUKIMAN (${state.gridSize}×${state.gridSize})`, mapBoxX + 20, mapBoxY + 28);
 
+  const isLarge = state.gridSize >= 24;
   const originX = mapBoxX + mapBoxW / 2;
-  const originY = mapBoxY + 98;
-  const tw = 24;
-  const th = 12;
+  const originY = mapBoxY + (isLarge ? 124 : 98);
+  const tw = isLarge ? 16 : 24;
+  const th = isLarge ? 8 : 12;
 
   for (let y = 0; y < state.gridSize; y++) {
     for (let x = 0; x < state.gridSize; x++) {
@@ -259,7 +264,7 @@ export function renderPrasastiDataUrl(state: GameState): string {
       if (!tile) continue;
       const sx = originX + (x - y) * (tw / 2);
       const sy = originY + (x + y) * (th / 2);
-      const elevOff = tile.elevation === 'tinggi' ? -4 : tile.elevation === 'laut' ? 3 : 0;
+      const elevOff = tile.elevation === 'tinggi' ? -3 : tile.elevation === 'laut' ? 2 : 0;
 
       ctx.beginPath();
       ctx.moveTo(sx, sy - th / 2 + elevOff);
@@ -271,21 +276,22 @@ export function renderPrasastiDataUrl(state: GameState): string {
       ctx.fillStyle = tile.explored ? MINIMAP_BIOME_COLOR[tile.biome] : '#1f2530';
       ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,0.22)';
-      ctx.lineWidth = 0.6;
+      ctx.lineWidth = 0.5;
       ctx.stroke();
 
       if (tile.explored && tile.building) {
         const isMonument =
           tile.building.type === 'pendopo_kedatuan' || tile.building.type === 'punden_berundak';
-        const bh = isMonument ? 11 : 4 + tile.building.level * 2;
+        const bh = isMonument ? 9 : 3 + tile.building.level * 1.5;
+        const bw = isLarge ? 5 : 8;
         ctx.fillStyle = isMonument ? '#F5B553' : tile.building.type === 'api_unggun' ? '#FB923C' : '#EFE3C8';
-        ctx.fillRect(sx - 4, sy - bh + elevOff, 8, bh);
+        ctx.fillRect(sx - bw / 2, sy - bh + elevOff, bw, bh);
         ctx.fillStyle = isMonument ? '#92400E' : '#7C4D2B';
-        ctx.fillRect(sx - 5, sy - bh - 2 + elevOff, 10, 3);
+        ctx.fillRect(sx - bw / 2 - 1, sy - bh - 2 + elevOff, bw + 2, 2.5);
       } else if (tile.explored && tile.site) {
         ctx.fillStyle = tile.siteClaimed ? '#34D399' : '#FBBF24';
         ctx.beginPath();
-        ctx.arc(sx, sy - 2 + elevOff, 3, 0, Math.PI * 2);
+        ctx.arc(sx, sy - 2 + elevOff, 2.4, 0, Math.PI * 2);
         ctx.fill();
       }
     }

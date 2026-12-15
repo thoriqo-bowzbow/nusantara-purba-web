@@ -19,7 +19,17 @@ import { getStorageCapacity } from './village';
 export const MAX_CONCURRENT_EXPEDITIONS = 2;
 
 export function hasActiveDock(state: GameState): boolean {
-  return state.tiles.some((t) => t.building?.type === 'dermaga_barter');
+  return state.tiles.some(
+    (t) => t.building?.type === 'dermaga_barter' || t.building?.type === 'galangan_cadik'
+  );
+}
+
+export function hasShipyard(state: GameState): boolean {
+  return state.tiles.some((t) => t.building?.type === 'galangan_cadik');
+}
+
+export function getMaxConcurrentExpeditions(state: GameState): number {
+  return MAX_CONCURRENT_EXPEDITIONS + (hasShipyard(state) ? 1 : 0);
 }
 
 export function getExpeditionEffectiveRisk(state: GameState, routeId: ExpeditionRouteId): number {
@@ -27,6 +37,7 @@ export function getExpeditionEffectiveRisk(state: GameState, routeId: Expedition
   if (!route) return 50;
   let risk = route.baseRisk;
   if (hasDoctrine(state, 'konfederasi_maritim')) risk -= 18;
+  if (hasShipyard(state)) risk -= 12;
   if (state.weather === 'BADAI_PETIR' || state.weather === 'BADAI_ES') risk += 15;
   else if (state.weather === 'HUJAN_MONSUN') risk += 6;
   else if (state.weather === 'CERAH_TROPIS') risk -= 6;
@@ -45,10 +56,11 @@ export function canLaunchExpedition(
     return { ok: false, reason: 'Laut Nusantara baru terbuka penuh setelah Banjir Besar Sundaland selesai.' };
   }
   if (!hasActiveDock(state)) {
-    return { ok: false, reason: 'Dirikan Dermaga Barter terlebih dulu di pesisir atau tepi sungai.' };
+    return { ok: false, reason: 'Dirikan Dermaga Barter atau Galangan Cadik terlebih dulu di pesisir.' };
   }
-  if (state.activeExpeditions.length >= MAX_CONCURRENT_EXPEDITIONS) {
-    return { ok: false, reason: `Maksimal ${MAX_CONCURRENT_EXPEDITIONS} ekspedisi cadik dapat berlayar bersamaan.` };
+  const maxSlots = getMaxConcurrentExpeditions(state);
+  if (state.activeExpeditions.length >= maxSlots) {
+    return { ok: false, reason: `Maksimal ${maxSlots} ekspedisi cadik dapat berlayar bersamaan.` };
   }
   if (state.activeExpeditions.some((e) => e.routeId === routeId)) {
     return { ok: false, reason: `Armada cadik sudah sedang berlayar menuju ${route.name}.` };
@@ -87,19 +99,20 @@ export function launchExpedition(
     newResources[rk] = Math.max(0, newResources[rk] - (v ?? 0));
   }
 
+  const effectiveDuration = Math.max(1, route.durationTurns - (hasShipyard(state) ? 1 : 0));
   const expedition: ActiveExpedition = {
     id: nextId('exp'),
     routeId,
     crew: route.crewRequired,
-    turnsRemaining: route.durationTurns,
-    totalTurns: route.durationTurns,
+    turnsRemaining: effectiveDuration,
+    totalTurns: effectiveDuration,
     launchedTurn: state.turn,
   };
 
   const nextExpeditions = [...state.activeExpeditions, expedition];
   const nextLaborMax = getEffectiveLaborMax(state.population, state.injuredCount, nextExpeditions);
   const nextLaborAvailable = Math.min(nextLaborMax, Math.max(0, state.laborAvailable - route.crewRequired));
-  const msg = `Perahu cadik bertolak menuju ${route.name} (${route.crewRequired} awak, tiba dalam ${route.durationTurns} musim).`;
+  const msg = `Perahu cadik bertolak menuju ${route.name} (${route.crewRequired} awak, tiba dalam ${effectiveDuration} musim).`;
 
   const log: ChronicleEntry = {
     id: nextId('log'),

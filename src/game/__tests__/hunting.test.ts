@@ -6,6 +6,7 @@ import {
   createNewGame,
   getTile,
   resolveTurn,
+  START_CENTER,
 } from '../engine';
 
 describe('hunting alertness & predator pressure', () => {
@@ -32,7 +33,7 @@ describe('hunting alertness & predator pressure', () => {
 
     const adj = state.tiles.find(
       (t) =>
-        Math.abs(t.x - 7) + Math.abs(t.y - 7) === 1 &&
+        Math.abs(t.x - START_CENTER.x) + Math.abs(t.y - START_CENTER.y) === 1 &&
         t.biome !== 'laut' &&
         t.biome !== 'sungai'
     );

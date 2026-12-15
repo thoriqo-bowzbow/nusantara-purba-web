@@ -389,6 +389,21 @@ class NusantaraSound {
     this.playTone(146.8, 0.38, 'triangle', 0.06, 0.24, 110);
   }
 
+  public storyChime() {
+    const notes = [261.6, 311.1, 392.0, 523.25];
+    notes.forEach((n, i) => {
+      this.playTone(n, 0.42, 'triangle', 0.055, i * 0.11);
+    });
+    this.playTone(130.8, 0.78, 'sine', 0.065, 0);
+  }
+
+  public repairHammer() {
+    this.playTone(195, 0.05, 'triangle', 0.07, 0, 110);
+    this.playTone(340, 0.04, 'square', 0.025, 0.02, 220);
+    this.playTone(210, 0.05, 'triangle', 0.065, 0.16, 120);
+    this.playTone(380, 0.04, 'square', 0.02, 0.18, 250);
+  }
+
   public thunder() {
     const nowMs = Date.now();
     if (nowMs - this.lastThunderMs < 3500) return;

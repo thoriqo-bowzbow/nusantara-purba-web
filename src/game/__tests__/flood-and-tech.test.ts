@@ -8,12 +8,13 @@ import {
   getTile,
   researchTech,
   resolveTurn,
+  START_CENTER,
 } from '../engine';
 
 describe('world fog, Sundaland flood & tech progression', () => {
   it('reveals center and starter fauna while keeping distant corners unexplored', () => {
     const state = createNewGame('BERTAHAN');
-    expect(getTile(state.tiles, 7, 7)?.explored).toBe(true);
+    expect(getTile(state.tiles, START_CENTER.x, START_CENTER.y)?.explored).toBe(true);
     expect(getTile(state.tiles, 0, 0)?.explored).toBe(false);
 
     const visibleFauna = state.tiles.filter((t) => t.explored && t.fauna);
@@ -24,7 +25,7 @@ describe('world fog, Sundaland flood & tech progression', () => {
   it('submerges floodRisk tiles into laut and counts destroyed buildings', () => {
     const state = createNewGame('BERTAHAN');
     const risky = state.tiles.find((t) => t.floodRisk && t.biome !== 'laut');
-    const safe = getTile(state.tiles, 7, 7)!;
+    const safe = getTile(state.tiles, START_CENTER.x, START_CENTER.y)!;
     safe.floodRisk = false;
     if (risky) {
       risky.building = { type: 'abris_kulit', level: 1, condition: 100, builtTurn: 1 };
@@ -36,7 +37,7 @@ describe('world fog, Sundaland flood & tech progression', () => {
       expect(getTile(result.tiles, risky.x, risky.y)?.building).toBeNull();
       expect(result.floodedBuildings).toBeGreaterThanOrEqual(1);
     }
-    expect(getTile(result.tiles, 7, 7)?.biome).not.toBe('laut');
+    expect(getTile(result.tiles, START_CENTER.x, START_CENTER.y)?.biome).not.toBe('laut');
   });
 
   it('starts a 5-season phased flood countdown when advancing era with kapak_sumatra and completes across 3 waves', () => {
@@ -47,6 +48,16 @@ describe('world fog, Sundaland flood & tech progression', () => {
     state.unlockedTechs = [...sumatra.prerequisites];
     state.resources.pengetahuan = 999;
 
+    // Satisfy Pleistocene Era Trial (3 chapters, 5 buildings, 2 hunts won)
+    state.story.completedChapters = ['pleistosen_1', 'pleistosen_2', 'pleistosen_3'];
+    state.stats.huntsWon = 2;
+    const dryEmpty = state.tiles.filter(
+      (t) => t.explored && !t.building && !t.fauna && t.biome !== 'laut' && t.biome !== 'sungai'
+    );
+    for (let i = 0; i < 3; i++) {
+      dryEmpty[i].building = { type: 'abris_kulit', level: 1, condition: 100, builtTurn: 1 };
+    }
+
     const res = researchTech(state, 'kapak_sumatra');
     expect(res.error).toBeUndefined();
     expect(res.state.era).toBe('MESOLITIKUM');
@@ -56,10 +67,20 @@ describe('world fog, Sundaland flood & tech progression', () => {
     expect(res.state.activeEvent?.id).toBe('peringatan_banjir_sundaland');
 
     // Step through 5 turns and observe waves 1 -> 2 -> 3
-    let cur = { ...res.state, activeEvent: null };
+    let cur = {
+      ...res.state,
+      activeEvent: null,
+      story: { ...res.state.story, pendingCutscene: null, activeChapterId: null },
+    };
     const stagesSeen: number[] = [];
     for (let i = 0; i < FLOOD_COUNTDOWN_TURNS; i++) {
-      cur = { ...resolveTurn(cur).state, activeEvent: null, health: 90, cohesion: 90 };
+      cur = {
+        ...resolveTurn(cur).state,
+        activeEvent: null,
+        health: 90,
+        cohesion: 90,
+        story: { ...cur.story, pendingCutscene: null, activeChapterId: null },
+      };
       stagesSeen.push(cur.floodStage);
     }
     expect(stagesSeen[1]).toBe(1); // remaining 3
@@ -85,9 +106,20 @@ describe('world fog, Sundaland flood & tech progression', () => {
 
   it('does not immediately double-award reputation when unlocking aksara_yupa', () => {
     const state = createNewGame('BERTAHAN');
+    state.era = 'MEGALITIKUM';
     const yupa = TECHNOLOGIES.find((t) => t.id === 'aksara_yupa')!;
     state.unlockedTechs = [...yupa.prerequisites];
     state.resources.pengetahuan = 999;
+
+    // Satisfy Megalitikum Era Trial
+    state.story.completedChapters = ['megalitikum_1', 'megalitikum_2', 'megalitikum_3'];
+    state.expeditionsCompleted = 1;
+    const dryEmpty = state.tiles.filter(
+      (t) => t.explored && !t.building && !t.fauna && t.biome !== 'laut' && t.biome !== 'sungai'
+    );
+    dryEmpty[0].building = { type: 'tungku_perundagian', level: 1, condition: 100, builtTurn: 1 };
+    dryEmpty[1].building = { type: 'punden_berundak', level: 1, condition: 100, builtTurn: 1 };
+    dryEmpty[2].building = { type: 'pasar_barter', level: 1, condition: 100, builtTurn: 1 };
 
     const repsBefore = state.tribes.map((t) => t.reputation);
     const res = researchTech(state, 'aksara_yupa');

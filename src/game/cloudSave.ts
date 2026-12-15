@@ -85,9 +85,12 @@ export async function ensureUserProfile(user: User): Promise<void> {
 }
 
 /**
- * Fetches all valid cloud save slots for the signed-in user (one-time bounded query).
+ * Fetches all valid v2 cloud save slots for the signed-in user and automatically cleans up
+ * incompatible legacy v1 saves (old 16x16 map format) owned by this user.
  */
-export async function listCloudSaves(uid: string): Promise<CloudSaveRecord[]> {
+export async function listCloudSavesWithCleanup(
+  uid: string
+): Promise<{ records: CloudSaveRecord[]; legacyClearedCount: number }> {
   const savesPath = `users/${uid}/saves`;
   try {
     const q = query(
@@ -97,17 +100,41 @@ export async function listCloudSaves(uid: string): Promise<CloudSaveRecord[]> {
     );
     const snapshot = await getDocs(q);
     const records: CloudSaveRecord[] = [];
+    const legacyDocRefs: Array<typeof snapshot.docs[number]['ref']> = [];
+
     snapshot.forEach((docSnap) => {
-      const parsed = parseCloudSaveDoc(docSnap.id, docSnap.data() as Record<string, unknown>);
+      const data = docSnap.data() as Record<string, unknown>;
+      const parsed = parseCloudSaveDoc(docSnap.id, data);
       if (parsed) {
         records.push(parsed);
+      } else {
+        legacyDocRefs.push(docSnap.ref);
       }
     });
+
+    let legacyClearedCount = 0;
+    for (const ref of legacyDocRefs) {
+      try {
+        await deleteDoc(ref);
+        legacyClearedCount += 1;
+      } catch {
+        // Ignore cleanup errors if offline/restricted; invalid v1 docs stay filtered out
+      }
+    }
+
     records.sort((a, b) => CLOUD_SAVE_SLOTS.indexOf(a.slotId) - CLOUD_SAVE_SLOTS.indexOf(b.slotId));
-    return records;
+    return { records, legacyClearedCount };
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, savesPath);
   }
+}
+
+/**
+ * Fetches all valid cloud save slots for the signed-in user (one-time bounded query).
+ */
+export async function listCloudSaves(uid: string): Promise<CloudSaveRecord[]> {
+  const { records } = await listCloudSavesWithCleanup(uid);
+  return records;
 }
 
 /**

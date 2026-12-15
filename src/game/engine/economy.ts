@@ -43,6 +43,7 @@ import { hasDoctrine } from './doctrines';
 import { getStorageCapacity } from './village';
 import { ERA_EVENTS, maybeGenerateEvent } from './events';
 import { resolveExpeditionsForTurn } from './expeditions';
+import { maybeTriggerStoryChapter } from './story';
 import { evaluateVictory, meetsLumbungConditionsNow } from './victory';
 import { applySundalandFloodWave, buildFloodCompleteEvent } from './worldGen';
 
@@ -84,6 +85,8 @@ export function computeVillageSimulation(state: GameState): {
   const weatherInfo = WEATHER_META[state.weather];
   const hasIrigasi = state.unlockedTechs.includes('irigasi_subak');
   const hasAksara = state.unlockedTechs.includes('aksara_yupa');
+  const hasPandeBesi = state.unlockedTechs.includes('pande_besi');
+  const hasSastraLontar = state.unlockedTechs.includes('sastra_lontar');
   const diffMult = state.difficulty === 'PENGEMBARA' ? 0.85 : state.difficulty === 'REALISTIS' ? 1.2 : 1.0;
 
   const builtTiles = state.tiles
@@ -121,8 +124,13 @@ export function computeVillageSimulation(state: GameState): {
   let warmthProvided = 8;
   let cohesionFromBuildings = 0;
   let flatCohesionBonus = (hasArt('lukisan_leang') ? 1 : 0) + (hasArt('nekara_pejeng') ? 3 : 0) + (docSubak ? 3 : 0);
-  const flatHealthBonus = hasSite('mata_air_belerang') ? 2 : 0;
-  let totalDefense = Math.floor(getWeaponPower(state.unlockedTechs, weaponBonus) * 0.5) + (hasArt('arca_pasemah') ? 4 : 0) + (docAncestor ? 4 : 0) + (docAgraris ? 6 : 0);
+  let flatHealthBonus = hasSite('mata_air_belerang') ? 2 : 0;
+  let totalDefense =
+    Math.floor(getWeaponPower(state.unlockedTechs, weaponBonus) * 0.5) +
+    (hasArt('arca_pasemah') ? 4 : 0) +
+    (docAncestor ? 4 : 0) +
+    (docAgraris ? 6 : 0) +
+    (hasPandeBesi ? 4 : 0);
   let spoilageReduction = hasSite('bukit_kerang') ? 0.08 : 0;
   let inactiveWoodBuildings = 0;
   const inactiveNames: string[] = [];
@@ -180,12 +188,33 @@ export function computeVillageSimulation(state: GameState): {
     let pHerbal = def.production.herbal ?? 0;
     let pKnow = def.production.pengetahuan ?? 0;
 
-    if (b.type === 'pos_pemburu' && (neighbors.some((n) => n.biome === 'hutan_purba') || tile.biome === 'hutan_purba')) {
-      pFresh += 2;
+    if (b.type === 'pos_pemburu') {
+      if (neighbors.some((n) => n.biome === 'hutan_purba') || tile.biome === 'hutan_purba') {
+        pFresh += 2;
+      }
+      if (neighbors.some((n) => n.building?.type === 'jembatan_bambu')) {
+        pFresh += 2;
+      }
+    }
+    if (b.type === 'balai_tabib') {
+      flatHealthBonus += 3;
+      if (neighbors.some((n) => n.biome === 'hutan_purba') || tile.biome === 'hutan_purba') {
+        pHerbal += 1;
+      }
     }
     if (b.type === 'kemah_penebang') {
       if (neighbors.some((n) => n.biome === 'sungai')) pWood += 2;
+      if (neighbors.some((n) => n.building?.type === 'jembatan_bambu')) pWood += 2;
       if (docForest) pWood += 2;
+    }
+    if (b.type === 'tambak_garam') {
+      if (neighbors.some((n) => n.building?.type === 'pengasapan')) {
+        pAwet += 2;
+      }
+    }
+    if (b.type === 'tambang_galian' && hasPandeBesi) {
+      pStone = Math.round(pStone * 1.2);
+      pOre = Math.round(pOre * 1.2);
     }
     if (b.type === 'pengasapan') {
       if (neighbors.some((n) => n.biome === 'sungai' || n.biome === 'pesisir' || n.biome === 'laut') || tile.biome === 'pesisir') {
@@ -197,8 +226,11 @@ export function computeVillageSimulation(state: GameState): {
       }
     }
     if (b.type === 'ladang_padi') {
+      const adjIrrigation = neighbors.some((n) => n.building?.type === 'saluran_irigasi');
+      const adjLivestock = neighbors.some((n) => n.building?.type === 'kandang_ternak');
+      const adjBridge = neighbors.some((n) => n.building?.type === 'jembatan_bambu');
       let farmWeatherMult = weatherInfo.farmMod;
-      if (state.weather === 'KEMARAU_PANJANG' && hasIrigasi) {
+      if (state.weather === 'KEMARAU_PANJANG' && (hasIrigasi || adjIrrigation)) {
         farmWeatherMult = 0.85;
       }
       if (state.weather === 'KEMARAU_PANJANG' && docSubak) {
@@ -207,6 +239,9 @@ export function computeVillageSimulation(state: GameState): {
       pFresh = Math.round(pFresh * getFertilityMultiplier(tile.fertility));
       if (tile.biome === 'tanah_vulkanik') pFresh = Math.round(pFresh * 1.2);
       if (neighbors.some((n) => n.biome === 'sungai')) pFresh += 4;
+      if (adjIrrigation) pFresh += 3;
+      if (adjLivestock) pFresh += 2;
+      if (adjBridge) pFresh += 2;
       if (hasIrigasi) pFresh = Math.round(pFresh * 1.35);
       if (docHuma) pFresh = Math.round(pFresh * 1.35);
       if (docAgraris) pFresh = Math.round(pFresh * 1.25);
@@ -224,6 +259,7 @@ export function computeVillageSimulation(state: GameState): {
         pOre += 3;
       }
       if (docUndagi) pOre += 2;
+      if (hasPandeBesi) pOre = Math.round(pOre * 1.2);
     }
     if (b.type === 'punden_berundak' && docAncestor) {
       pKnow += 3;
@@ -286,6 +322,9 @@ export function computeVillageSimulation(state: GameState): {
 
   if (hasAksara) {
     knowledgeGain = Math.round(knowledgeGain * 1.25);
+  }
+  if (hasSastraLontar) {
+    knowledgeGain = Math.round(knowledgeGain * 1.15);
   }
 
   if (docAgraris) {
@@ -536,8 +575,14 @@ export function resolveTurn(state: GameState): {
   let newHealth = Math.max(0, Math.min(100, state.health + proj.healthDelta - (starved ? 10 : 0)));
   let newCohesion = Math.max(0, Math.min(100, state.cohesion + proj.cohesionDelta - (starved ? 8 : 0)));
 
-  // Natural injury recovery
+  // Natural & Balai Tabib injury recovery
   let newInjured = state.injuredCount;
+  const activeTabibCount = sim.entries.filter(
+    (e) => e.active && e.tile.building?.type === 'balai_tabib'
+  ).length;
+  if (newInjured > 0 && activeTabibCount > 0) {
+    newInjured = Math.max(0, newInjured - activeTabibCount);
+  }
   if (newInjured > 0 && newHealth >= 55 && !starved) {
     newInjured = Math.max(0, newInjured - 1);
   }
@@ -614,12 +659,18 @@ export function resolveTurn(state: GameState): {
       }
     }
 
-    // Dynamic soil fertility (shifting huma depletion vs irrigation/river/volcanic ash/fallow recovery)
+    // Dynamic soil fertility (shifting huma depletion vs irrigation/river/livestock/volcanic ash/fallow recovery)
     if (t.building?.type === 'ladang_padi') {
-      const adjRiver = getNeighbors(newTiles, t.x, t.y, state.gridSize).some((n) => n.biome === 'sungai');
+      const nbs = getNeighbors(newTiles, t.x, t.y, state.gridSize);
+      const adjProtected = nbs.some(
+        (n) =>
+          n.biome === 'sungai' ||
+          n.building?.type === 'saluran_irigasi' ||
+          n.building?.type === 'kandang_ternak'
+      );
       if (state.weather === 'ABU_VULKANIK' || state.volcanicFertilityTurns > 0) {
         t.fertility = Math.min(100, t.fertility + 8);
-      } else if (!hasIrigasi && !docSubak && !adjRiver && t.biome !== 'tanah_vulkanik') {
+      } else if (!hasIrigasi && !docSubak && !adjProtected && t.biome !== 'tanah_vulkanik') {
         const drop = 5 + (docHuma ? 4 : 0);
         t.fertility = Math.max(30, t.fertility - drop);
       }
@@ -755,7 +806,7 @@ export function resolveTurn(state: GameState): {
     if (t.fauna) faunaCount += 1;
   }
 
-  if (faunaCount < 5) {
+  if (faunaCount < 9) {
     const eligibleFauna = (Object.keys(FAUNA_DATA) as FaunaType[]).filter(
       (ft) => eraOrder >= FAUNA_DATA[ft].minEra && eraOrder <= FAUNA_DATA[ft].maxEra
     );
@@ -980,23 +1031,34 @@ export function resolveTurn(state: GameState): {
     };
   }
 
-  if (nextState.phase === 'PLAYING' && !nextState.activeEvent) {
+  if (nextState.phase === 'PLAYING' && !nextState.activeEvent && !nextState.story.pendingCutscene) {
     if (pendingFloodEvent) {
       nextState = { ...nextState, activeEvent: pendingFloodEvent };
     } else {
-      const evt = maybeGenerateEvent(nextState);
-      if (evt) {
-        const eraIds = new Set((ERA_EVENTS[nextState.era] ?? []).map((e) => e.id));
-        let seen = [...(nextState.seenEventIds ?? [])];
-        if (eraIds.has(evt.id)) {
-          if (!seen.includes(evt.id)) seen.push(evt.id);
-          const seenInEra = seen.filter((id) => eraIds.has(id)).length;
-          if (seenInEra >= eraIds.size) {
-            seen = seen.filter((id) => !eraIds.has(id));
-            seen.push(evt.id);
+      const storyChapter = maybeTriggerStoryChapter(nextState);
+      if (storyChapter) {
+        nextState = {
+          ...nextState,
+          story: {
+            ...nextState.story,
+            activeChapterId: storyChapter.id,
+          },
+        };
+      } else {
+        const evt = maybeGenerateEvent(nextState);
+        if (evt) {
+          const eraIds = new Set((ERA_EVENTS[nextState.era] ?? []).map((e) => e.id));
+          let seen = [...(nextState.seenEventIds ?? [])];
+          if (eraIds.has(evt.id)) {
+            if (!seen.includes(evt.id)) seen.push(evt.id);
+            const seenInEra = seen.filter((id) => eraIds.has(id)).length;
+            if (seenInEra >= eraIds.size) {
+              seen = seen.filter((id) => !eraIds.has(id));
+              seen.push(evt.id);
+            }
           }
+          nextState = { ...nextState, activeEvent: evt, seenEventIds: seen };
         }
-        nextState = { ...nextState, activeEvent: evt, seenEventIds: seen };
       }
     }
   }

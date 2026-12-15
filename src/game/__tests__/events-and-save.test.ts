@@ -46,6 +46,8 @@ describe('events affordability & save validation', () => {
     let seen = 0;
     for (let i = 0; i < 200; i++) {
       let probe = createNewGame('BERTAHAN');
+      probe.story.pendingCutscene = null;
+      probe.story.completedChapters = ['pleistosen_1', 'pleistosen_2', 'pleistosen_3'];
       probe.resources.panganSegar = 0;
       probe.resources.panganAwet = 0;
       probe.resources.kayu = 0;
@@ -106,6 +108,7 @@ describe('events affordability & save validation', () => {
 
     expect(validateAndHydrateGameState(null)).toBeNull();
     expect(validateAndHydrateGameState('not-an-object')).toBeNull();
+    expect(validateAndHydrateGameState({ gridSize: 24, tiles: [] })).toBeNull();
     expect(validateAndHydrateGameState({ gridSize: 16, tiles: [] })).toBeNull();
   });
 });

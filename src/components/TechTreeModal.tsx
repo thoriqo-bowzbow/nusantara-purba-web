@@ -1,13 +1,20 @@
 import React, { useState } from 'react';
-import { AlertTriangle, BookOpen, Check, Lock, Scale, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Award, BookOpen, Check, CheckCircle2, Circle, Lock, Scale, Sparkles, X } from 'lucide-react';
 import { ERAS, TECH_MAP, TECHNOLOGIES } from '../game/data';
-import { canAdoptDoctrine, canResearchTech, getAvailableDoctrineEras, getDoctrinesForEra } from '../game/engine';
+import {
+  canAdoptDoctrine,
+  canResearchTech,
+  evaluateEraTrial,
+  getAvailableDoctrineEras,
+  getDoctrinesForEra,
+} from '../game/engine';
 import { DoctrineId, EraId, GameState } from '../game/types';
 
 interface TechTreeModalProps {
   state: GameState;
   onResearch: (techId: string) => void;
   onAdoptDoctrine: (doctrineId: DoctrineId) => void;
+  onOpenHikayat?: (tab?: 'LEMBARAN' | 'UJIAN' | 'DEWAN') => void;
   onClose: () => void;
 }
 
@@ -15,6 +22,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
   state,
   onResearch,
   onAdoptDoctrine,
+  onOpenHikayat,
   onClose,
 }) => {
   const [mode, setMode] = useState<'TECH' | 'DOCTRINE'>('TECH');
@@ -34,6 +42,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
   const eraDoctrines = getDoctrinesForEra(selectedEra);
   const availableDoctrineEras = getAvailableDoctrineEras(state);
   const adoptedDoctrineCount = Object.keys(state.activeDoctrines ?? {}).length;
+  const focusedTrial = focusedTech.advancesToEra ? evaluateEraTrial(state, focusedTech.era) : null;
 
   return (
     <div className="fixed inset-0 z-30 bg-black/70 flex items-center justify-center p-0 sm:p-4">
@@ -320,6 +329,22 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                           })}
                         </div>
                       )}
+                      {tech.advancesToEra && focusedTrial && !unlocked && (
+                        <div className="p-2.5 rounded-lg bg-[#1A1A14] border border-[#D98A2B]/45 space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px] font-semibold text-[#F5B553]">
+                            <span>Ujian Zaman ({focusedTrial.completedCount}/{focusedTrial.criteria.length})</span>
+                            <span>{focusedTrial.passed ? 'Lulus' : 'Wajib Lulus'}</span>
+                          </div>
+                          {focusedTrial.criteria.map((c) => (
+                            <div key={c.id} className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className={c.done ? 'text-emerald-300' : 'text-slate-300'}>
+                                {c.done ? '✓' : '○'} {c.label}
+                              </span>
+                              <span className="font-mono text-slate-400 shrink-0">{c.detail}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -369,6 +394,48 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                       );
                     })}
                   </div>
+                </div>
+              )}
+
+              {focusedTrial && !isFocusedUnlocked && (
+                <div className="p-3.5 rounded-lg bg-[#1A1A14] border border-[#D98A2B]/50 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F5B553]">
+                      <Award className="w-3.5 h-3.5" />
+                      <span>Syarat Ujian Zaman</span>
+                    </div>
+                    <span
+                      className={`text-[11px] font-mono ${
+                        focusedTrial.passed ? 'text-emerald-300 font-semibold' : 'text-amber-300'
+                      }`}
+                    >
+                      {focusedTrial.completedCount}/{focusedTrial.criteria.length}
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {focusedTrial.criteria.map((c) => (
+                      <div key={c.id} className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="flex items-center gap-1.5 text-slate-200 min-w-0">
+                          {c.done ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          ) : (
+                            <Circle className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                          )}
+                          <span className="truncate">{c.label}</span>
+                        </span>
+                        <span className="font-mono text-slate-400 shrink-0">{c.detail}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {onOpenHikayat && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenHikayat('UJIAN')}
+                      className="text-[11px] font-semibold text-[#F5B553] hover:text-[#FDE68A] underline underline-offset-2 cursor-pointer"
+                    >
+                      Buka Kitab Hikayat →
+                    </button>
+                  )}
                 </div>
               )}
             </div>

@@ -15,6 +15,7 @@ const CATEGORIES: Array<{ id: 'SEMUA' | BuildingDefinition['category']; label: s
   { id: 'HUNIAN', label: 'Hunian & Api' },
   { id: 'PANGAN', label: 'Pangan & Ladang' },
   { id: 'PRODUKSI', label: 'Produksi & Barter' },
+  { id: 'INFRASTRUKTUR', label: 'Infrastruktur' },
   { id: 'BUDAYA', label: 'Megalitik & Kedatuan' },
 ];
 
